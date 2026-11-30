@@ -1,4 +1,4 @@
-import { state, TODAY, NK, STATUS_CLS, rowStCls, poMarkAttrs } from '../state.js';
+import { state, TODAY, NK, STATUS_CLS, rowStCls, poMark, poMarkAttrs, showNoPOCount } from '../state.js';
 import { esc, fd, p2, autoH, expandNotes, toast } from '../utils.js';
 import { calcG, isShortCovered } from '../parse/so.js';
 import { saveField, saveStatus, saveNote } from '../persistence.js';
@@ -248,6 +248,8 @@ export function applyFilters() {
   const fo = document.getElementById('fo').checked;
   const fpull = document.getElementById('fpull') ? document.getElementById('fpull').value : '';
   const fq = (document.getElementById('fq')?.value || '').trim().toUpperCase();
+  const fnopo = !!document.getElementById('fnopo')?.checked;
+  showNoPOCount();
   state.filteredGroups = state.soGroups.map(g => {
     let l = g.lines.filter(x => x.status !== 'cancelled' && x.status !== 'cancelled_bts');
     if (!l.length) return null;
@@ -255,6 +257,7 @@ export function applyFilters() {
     if (fs) l = l.filter(x => x.supplier === fs);
     if (fu) l = l.filter(x => x.cov !== 'green' || isShortCovered(x));
     if (fo) l = l.filter(x => x.isOvr);
+    if (fnopo) l = l.filter(x => poMark(x));
     if (fq) {
       const soMatch = [g.so, g.custPO, g.customer].some(v => (v || '').toUpperCase().includes(fq));
       if (!soMatch) l = l.filter(x => [x.mpn, x.supplier, x.poNum].some(v => (v || '').toUpperCase().includes(fq)));
