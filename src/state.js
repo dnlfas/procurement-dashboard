@@ -41,3 +41,22 @@ try { const f = JSON.parse(localStorage.getItem('oo_followups') || 'null'); if (
   if (!state.pullOrders[p]) state.pullOrders[p] = true;
 });
 try { localStorage.setItem('oo_pull', JSON.stringify(state.pullOrders)); } catch(e) {}
+
+// ── Part numbers with no PO (yellow border in the order list) ────
+// 'none': no PO number on the line and nothing in the open-PO report covers it.
+// 'unwritten': the open-PO report covers it, but its PO number is not on the line.
+// Lines that no longer need buying (supplied, cancelled, received) and shipping-fee lines are not marked.
+const PO_MARK_SKIP = ['supplied', 'cancelled', 'cancelled_bts', 'qc', 'delivery_bts', 'waiting_cust'];
+export function poMark(r) {
+  if (PO_MARK_SKIP.includes(state.statusOvr[r.nk] || r.status)) return '';
+  if (/^0+$/.test(String(r.mpn || '').trim()) || /דמי משלוח|משלוח|shipping|freight/i.test(r.desc || '')) return '';
+  const ovr = state.fieldOvr[r.nk + '__po'];
+  if (String((ovr !== undefined ? ovr : r.poNum) || '').trim()) return '';
+  return r.alloc && r.alloc.length ? 'unwritten' : 'none';
+}
+export function poMarkAttrs(r) {
+  const m = poMark(r);
+  if (m === 'none') return { cls: ' no-po', title: 'אין הזמנת רכש: אין מספר PO בשורה ואין כיסוי בדוח הרכש' };
+  if (m === 'unwritten') return { cls: ' no-po-unw', title: 'מספר ה-PO לא רשום בשורה — מכוסה בדוח הרכש: ' + r.alloc.map(a => a.po.poNum + ' (' + a.qty + ')').join(', ') };
+  return { cls: '', title: '' };
+}

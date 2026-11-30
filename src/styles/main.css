@@ -245,6 +245,10 @@ table.lt tbody td{padding:var(--rp) var(--rph);font-size:13px;border-bottom:1px 
 table.lt tbody tr:last-child td{border-bottom:none}
 .lntl{width:8px;height:8px;border-radius:50%;display:inline-block}
 .mpn{font-family:var(--mono);font-size:13px;font-weight:700;color:var(--txtb);max-width:190px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* no PO for this line: solid = none at all, dashed = covered in the PO report but its number is not on the line.
+   An outline takes no space, so rows keep their size. */
+.mpn.no-po,.mpn.no-po-unw{outline:2px solid var(--ora);outline-offset:2px;border-radius:3px;width:fit-content}
+.mpn.no-po-unw{outline-style:dashed}
 .qty{font-family:var(--mono);font-size:14px;text-align:center;color:var(--txtb);font-weight:600}
 .ddate{font-family:var(--mono);font-size:13px;white-space:nowrap}
 .ddate.past{color:var(--red);font-weight:700}.ddate.curr{color:var(--ora);font-weight:700}

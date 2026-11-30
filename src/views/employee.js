@@ -1,4 +1,4 @@
-import { state, TODAY, NK, STATUS_CLS, rowStCls } from '../state.js';
+import { state, TODAY, NK, STATUS_CLS, rowStCls, poMarkAttrs } from '../state.js';
 import { esc, fd, p2, autoH, expandNotes, toast } from '../utils.js';
 import { calcG, isShortCovered } from '../parse/so.js';
 import { saveField, saveStatus, saveNote } from '../persistence.js';
@@ -422,9 +422,10 @@ export function buildLR(r) {
   // Dot and row highlight answer "do I need to act?": a green line that's short on PO quantity counts as needing action
   const needsPO = r.cov !== 'green' || isShortCovered(r);
   const dot = isShortCovered(r) ? 'o' : r.cov === 'green' ? 'g' : r.cov === 'orange' ? 'o' : r.cov === 'red' ? 'r' : 'x';
+  const pm = poMarkAttrs(r);
   return `<tr class="${(r.isOvr && r.status !== 'supplied' && needsPO) ? 'lno' : ''} ${rowStCls(effStatus)}">
     <td style="text-align:center"><span class="lntl tl-${dot}"></span></td>
-    <td><div class="mpn" title="${esc(r.desc || r.mpn)}">${esc(r.mpn)}</div></td>
+    <td><div class="mpn${pm.cls}" title="${esc((r.desc || r.mpn) + (pm.title ? '\n' + pm.title : ''))}">${esc(r.mpn)}</div></td>
     <td class="ddate ${dc}">${db}${fd(r.dd)}</td>
     <td class="qty">${r.qtyR || r.qtyO}${covBadges}</td>
     <td class="qty">${r.price ? (({ 'ILS': '₪', 'USD': '$', 'EUR': '€', 'GBP': '£' })[r.currency] || r.currency || '₪') + r.price.toLocaleString('he-IL', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '—'}</td>

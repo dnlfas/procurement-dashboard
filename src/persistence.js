@@ -1,4 +1,4 @@
-import { state, NK, TODAY, STATUS_CLS, rowStCls } from './state.js';
+import { state, NK, TODAY, STATUS_CLS, rowStCls, poMarkAttrs } from './state.js';
 import { toast, autoH } from './utils.js';
 import { mergeTracker, TRACKER_KEY } from './tracker.js';
 import { mergeFollowups, FU_KEY } from './followup.js';
@@ -103,8 +103,19 @@ export function saveField(inp) {
   }
   try { localStorage.setItem('oo_fields', JSON.stringify(state.fieldOvr)); } catch(e) {}
   syncOverrides();
+  refreshPOMark(inp, row);
   const labels = { supp: 'ספק', po: 'PO', tracking: 'מעקב' };
   toast('✓ ' + (labels[inp.dataset.field] || inp.dataset.field) + ' עודכן' + (inp.dataset.field === 'tracking' && val ? ' — סטטוס עודכן לבשליחות ל-BTS' : ''));
+}
+
+// The row is not re-rendered on an edit: keep the part number's no-PO border in step by hand
+function refreshPOMark(el, row) {
+  const mpn = row && el.closest('tr')?.querySelector('.mpn');
+  if (!mpn) return;
+  const pm = poMarkAttrs(row);
+  mpn.classList.remove('no-po', 'no-po-unw');
+  if (pm.cls) mpn.classList.add(pm.cls.trim());
+  mpn.title = (row.desc || row.mpn) + (pm.title ? '\n' + pm.title : '');
 }
 
 // Keep the line's row color in step with its status dropdown
@@ -129,6 +140,7 @@ export function saveStatus(sel) {
     else if (val === 'none' || val === 'cancelled' || val === 'cancelled_bts') row.cov = row.isOvr ? 'red' : 'grey';
     else row.cov = 'orange';
   }
+  refreshPOMark(sel, row);
   toast('✓ סטטוס עודכן');
 }
 
