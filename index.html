@@ -163,10 +163,16 @@
         </div>
       </div>
 
-      <!-- Customers at risk -->
-      <div class="panel">
-        <div class="phead"><span class="tip"><span class="tip-icon">?</span><span class="tip-box">לקוחות שיש להם פריטים באיחור ללא כיסוי. מספר הפריטים ותאריך האיחור המוקדם ביותר.</span></span>לקוחות בסיכון <span id="cust-count" style="color:var(--red)"></span></div>
-        <div class="pbody" id="cust-risk"></div>
+      <!-- SOs due soon + customers at risk -->
+      <div style="display:flex;flex-direction:column;gap:6px;min-height:0">
+        <div class="panel" style="flex:0 1 auto;max-height:45%;min-height:0">
+          <div class="phead"><span class="tip"><span class="tip-icon">?</span><span class="tip-box">הזמנות (SO) שיש בהן שורה פתוחה שתאריך האספקה ללקוח שלה בעוד 10 ימים או פחות, כולל הזמנות שכבר באיחור. ⚠ = שורות ללא כיסוי PO. לחיצה פותחת את ההזמנה.</span></span>SO לאספקה ב-10 ימים <span id="due-so-count" style="color:var(--red)"></span></div>
+          <div class="pbody" id="due-so-list"></div>
+        </div>
+        <div class="panel" style="flex:1;min-height:0">
+          <div class="phead"><span class="tip"><span class="tip-icon">?</span><span class="tip-box">לקוחות שיש להם פריטים באיחור ללא כיסוי. מספר הפריטים ותאריך האיחור המוקדם ביותר.</span></span>לקוחות בסיכון <span id="cust-count" style="color:var(--red)"></span></div>
+          <div class="pbody" id="cust-risk"></div>
+        </div>
       </div>
 
       <!-- Suppliers + coverage -->

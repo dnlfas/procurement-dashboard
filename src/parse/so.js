@@ -124,6 +124,23 @@ export function buildGroups(rows) {
   });
 }
 
+// ── SO due soon ─────────────────────────────────────────────────
+// Days until the earliest due date among the SO's open lines (negative = late); null when no open line has a date.
+// An SO is "due soon" (red border, boss panel list) at DUE_SOON_DAYS or less, late ones included.
+export const DUE_SOON_DAYS = 10;
+const CLOSED_ST = ['supplied', 'cancelled', 'cancelled_bts'];
+export function soDueDays(lines) {
+  let min = null;
+  for (const x of lines) {
+    if (!x.dd || CLOSED_ST.includes(state.statusOvr[x.nk] || x.status)) continue;
+    const d = Math.floor((x.dd - TODAY) / 86400000);
+    if (min === null || d < min) min = d;
+  }
+  return min;
+}
+export const isDueSoon = days => days !== null && days !== undefined && days <= DUE_SOON_DAYS;
+export function dueLabel(days) { return days < 0 ? 'באיחור ' + (-days) + ' י׳' : days === 0 ? 'היום' : days + ' י׳'; }
+
 export function calcG(g) {
   const l = g.lines, ds = l.map(x => x.dd).filter(Boolean);
   g.mn = ds.length ? new Date(Math.min(...ds.map(d => d.getTime()))) : null;

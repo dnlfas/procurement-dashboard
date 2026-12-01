@@ -1,4 +1,5 @@
 import { state, TODAY } from '../state.js';
+import { soDueDays, isDueSoon, dueLabel, isShortCovered, DUE_SOON_DAYS } from '../parse/so.js';
 import { esc, fd, p2 } from '../utils.js';
 import { renderSSP } from './ssp.js';
 
@@ -28,6 +29,7 @@ export function renderBoss() {
   document.getElementById('bk4s').textContent = all.length + ' פריטים';
   renderChart();
   renderDueThisWeek();
+  renderDueSO();
   renderCustRisk();
   renderSuppList();
   renderCoverage();
@@ -89,6 +91,28 @@ export function renderDueThisWeek() {
       <div style="font-size:12px;color:var(--txt2);flex-shrink:0;max-width:90px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(r.customer || '')}</div>
     </div>`;
   }).join('') + (items.length > 8 ? `<div style="font-size:11px;color:var(--txt2);text-align:center;padding:4px 0;font-family:var(--mono)">+${items.length - 8} נוספים</div>` : '');
+}
+
+// SOs with an open line due to the customer in DUE_SOON_DAYS or less (late ones included), most urgent first
+export function renderDueSO() {
+  const el = document.getElementById('due-so-list');
+  if (!el) return;
+  const closed = r => ['supplied', 'cancelled', 'cancelled_bts'].includes(state.statusOvr[r.nk] || r.status);
+  const items = state.soGroups.map(g => ({ g, days: soDueDays(g.lines) })).filter(x => isDueSoon(x.days)).sort((a, b) => a.days - b.days);
+  document.getElementById('due-so-count').textContent = items.length || '';
+  if (!items.length) { el.innerHTML = `<div style="padding:10px 14px;font-size:12px;color:var(--txt2);text-align:center;font-family:var(--mono)">✓ אין הזמנות לאספקה ב-${DUE_SOON_DAYS} הימים הקרובים</div>`; return; }
+  const shortName = n => n.replace(/\(.*?\)/g, '').replace(/בע"מ/g, '').trim().slice(0, 22);
+  el.innerHTML = items.map(({ g, days }) => {
+    const open = g.lines.filter(r => !closed(r));
+    const unc = open.filter(r => r.cov !== 'green' || isShortCovered(r)).length;
+    const cls = days <= 3 ? 'rb-red' : days <= 6 ? 'rb-ora' : 'rb-grn';
+    return `<div class="risk-row" style="cursor:pointer" onclick="openSOInEmp('${esc(g.so)}')" title="פתח את ההזמנה">
+      <span class="risk-badge ${cls}" style="min-width:34px;text-align:center;white-space:nowrap">${dueLabel(days)}</span>
+      <div class="risk-name" style="font-size:13px;font-family:var(--mono)">${esc(g.so)}</div>
+      <div style="font-size:12px;color:var(--txt2);flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(shortName(g.customer || ''))}</div>
+      ${unc ? `<span class="risk-badge rb-ora" title="שורות פתוחות ללא כיסוי הזמנת רכש">⚠ ${unc}</span>` : `<span class="risk-badge rb-grn" title="כל השורות הפתוחות מכוסות">✓</span>`}
+    </div>`;
+  }).join('');
 }
 
 export function renderCustRisk() {

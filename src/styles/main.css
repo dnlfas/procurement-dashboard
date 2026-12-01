@@ -196,6 +196,8 @@ select:focus{border-color:var(--acc)}
 .socard{background:var(--sur);border:1px solid var(--bdr);border-radius:var(--r);overflow:hidden;transition:box-shadow .15s}
 .socard:hover{box-shadow:0 3px 16px rgba(0,0,0,.3)}
 .socard.cr{border-right:4px solid var(--red)}.socard.co{border-right:4px solid var(--ora)}.socard.cg{border-right:4px solid var(--grn)}
+/* due to the customer in 10 days or less (or late): full red frame, the coverage bar on the right stays */
+.socard.due-soon{border-top:2px solid var(--red);border-bottom:2px solid var(--red);border-left:2px solid var(--red)}
 .sohdr{display:grid;grid-template-columns:auto 1fr auto auto auto;align-items:center;padding:var(--rp) var(--rph);gap:12px;cursor:pointer;transition:background .1s}
 #emp-view .sohdr{grid-template-columns:auto 1fr auto auto auto minmax(140px,240px) 20px}
 .sohdr:hover{background:var(--sur2)}

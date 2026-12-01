@@ -105,7 +105,7 @@ function pick(i) {
 // ── Navigation targets ────────────────────────────────────────
 function resetSOFilters() {
   ['fc', 'fs', 'fpull'].forEach(id => { if (el(id)) el(id).value = ''; });
-  ['fu', 'fo'].forEach(id => { if (el(id)) el(id).checked = false; });
+  ['fu', 'fo', 'fnopo'].forEach(id => { if (el(id)) el(id).checked = false; });
   el('fq').value = '';
 }
 function goCustomer(c) {

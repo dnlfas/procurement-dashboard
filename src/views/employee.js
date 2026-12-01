@@ -1,6 +1,6 @@
 import { state, TODAY, NK, STATUS_CLS, rowStCls, poMark, poMarkAttrs, showNoPOCount } from '../state.js';
 import { esc, fd, p2, autoH, expandNotes, toast } from '../utils.js';
-import { calcG, isShortCovered } from '../parse/so.js';
+import { calcG, isShortCovered, soDueDays, isDueSoon, dueLabel } from '../parse/so.js';
 import { saveField, saveStatus, saveNote } from '../persistence.js';
 import { trackSeen, inboxReason, ageDays, needsPO, ackLine, snoozeLine, ddFromKey } from '../tracker.js';
 import { isMOD } from './mod.js';
@@ -250,6 +250,8 @@ export function applyFilters() {
   const fq = (document.getElementById('fq')?.value || '').trim().toUpperCase();
   const fnopo = !!document.getElementById('fnopo')?.checked;
   showNoPOCount();
+  // due-soon border: from each SO's full set of lines, so the filters don't change it
+  state.soDue = Object.fromEntries(state.soGroups.map(g => [g.so, soDueDays(g.lines)]));
   state.filteredGroups = state.soGroups.map(g => {
     let l = g.lines.filter(x => x.status !== 'cancelled' && x.status !== 'cancelled_bts');
     if (!l.length) return null;
@@ -289,6 +291,8 @@ export function renderSOCard(g) {
   const id = 'so_' + g.so.replace(/\W/g, '_');
   const tc = 'tl-' + (g.tl === 'red' ? 'r' : g.tl === 'orange' ? 'o' : g.tl === 'green' ? 'g' : 'x');
   const cc = 'c' + (g.tl === 'red' ? 'r' : g.tl === 'orange' ? 'o' : 'g');
+  const dueDays = state.soDue ? state.soDue[g.so] : soDueDays(g.lines);
+  const dueSoon = isDueSoon(dueDays);
   const same = g.mn && g.mx && g.mn.getTime() === g.mx.getTime();
   const ds = g.mn ? (same ? fd(g.mn) : fd(g.mn) + '–' + fd(g.mx)) : '—';
   const dc = g.mn && g.mn < TODAY ? 'past' : (g.mn && g.mn - TODAY < 30 * 86400000 ? 'curr' : '');
@@ -297,11 +301,12 @@ export function renderSOCard(g) {
   if (g.unc) bs.push(`<span class="badge b-o" title="שורות ללא כיסוי הזמנת רכש (טרם הוזמנו מספק)">⚠ ${g.unc}</span>`);
   if (g.cov) bs.push(`<span class="badge b-g" title="שורות מכוסות במלואן בהזמנת רכש">✓ ${g.cov}</span>`);
   if (g.short) bs.push(`<span class="badge b-o" title="שורות ללא כיסוי PO מלא">חסר ${g.short}</span>`);
+  if (dueSoon) bs.push(`<span class="badge b-r" title="התאריך הקרוב ביותר לאספקה ללקוח (שורות פתוחות)">⏰ ${dueLabel(dueDays)}</span>`);
   bs.push(`<span class="badge b-x" title="סה״כ שורות בהזמנה">${g.lines.length}</span>`);
   const ss = g.supps.length ? `<div class="suppstrip">${g.supps.slice(0, 4).map(sv => `<span class="badge b-a">${esc(sv)}</span>`).join('')}</div>` : '';
   const snk = 'SO__' + g.so;
   const sn = esc(state.notes[snk] || '');
-  return `<div class="socard ${cc}" id="card_${id}">
+  return `<div class="socard ${cc}${dueSoon ? ' due-soon' : ''}" id="card_${id}">
     <div class="sohdr" onclick="hdrClk(event,'${id}')">
       <div class="soid">
         <span class="stl ${tc}"></span>
