@@ -251,11 +251,12 @@
         <select id="fs" onchange="applyFilters()"><option value="">הכל</option></select>
         <label class="chk"><input type="checkbox" id="fu" onchange="applyFilters()"> לא מכוסים<span class="tip" style="margin-right:5px"><span class="tip-icon">?</span><span class="tip-box">מציג רק פריטים ללא PO וללא סטטוס "הוזמן מספק".</span></span></label>
         <label class="chk"><input type="checkbox" id="fo" onchange="applyFilters()"> באיחור<span class="tip" style="margin-right:5px"><span class="tip-icon">?</span><span class="tip-box">מציג רק פריטים שתאריך האספקה המבוקש עבר.</span></span></label>
-        <label class="chk"><input type="checkbox" id="fnopo" onchange="applyFilters()"> ללא PO <span id="fnopo-n" style="font-family:var(--mono);color:var(--ora)"></span><span class="tip" style="margin-right:5px"><span class="tip-icon">?</span><span class="tip-box">מציג רק פריטים במסגרת צהובה: אין מספר PO בשורה (מלאה — גם אין כיסוי בדוח הרכש, מקווקוות — מכוסים בדוח הרכש אבל המספר לא רשום). לא כולל פריטים שסופקו, בוטלו או התקבלו.</span></span></label>
+        <label class="chk"><input type="checkbox" id="fnopo" onchange="applyFilters()"> ללא PO<span class="tip" style="margin-right:5px"><span class="tip-icon">?</span><span class="tip-box">מציג רק פריטים במסגרת צהובה: אין מספר PO בשורה (מלאה — גם אין כיסוי בדוח הרכש, מקווקוות — מכוסים בדוח הרכש אבל המספר לא רשום). לא כולל פריטים שסופקו, בוטלו או התקבלו.</span></span></label>
         <span class="ctl">תיק משיכה:</span>
         <select id="fpull" onchange="applyFilters()"><option value="">הכל</option><option value="pull">תיקי משיכה בלבד</option><option value="nopull">ללא תיקי משיכה</option></select>
         <input id="fq" type="text" placeholder="חיפוש MPN / SO..." oninput="applyFilters()"
           style="background:var(--sur3);border:1px solid var(--bdr);border-radius:5px;padding:5px 10px;font-size:13px;font-family:var(--sans);color:var(--txt);outline:none;direction:rtl;min-width:160px">
+        <span id="f-shown" style="font-family:var(--mono);font-size:12px;color:var(--acc);white-space:nowrap" title="פריטים והזמנות שמוצגים כרגע לפי הסינון"></span>
         <div class="cspc"></div>
         <button class="bexp" id="bex" onclick="expandAll(true)">פתח הכל ▾</button><span class="tip tip-l" style="margin-right:6px"><span class="tip-icon">?</span><span class="tip-box">🔴 = יש פריט באיחור ללא כיסוי | 🟠 = יש פריט ללא PO | 🟢 = כל הפריטים מכוסים. המספרים בבאדג׳ים: כמות פריטים לפי קטגוריה.</span></span>
       </div>

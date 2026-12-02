@@ -1,4 +1,4 @@
-import { state, TODAY, NK, STATUS_CLS, rowStCls, poMark, poMarkAttrs, showNoPOCount } from '../state.js';
+import { state, TODAY, NK, STATUS_CLS, rowStCls, poMark, poMarkAttrs } from '../state.js';
 import { esc, fd, p2, autoH, expandNotes, toast } from '../utils.js';
 import { calcG, isShortCovered, soDueDays, isDueSoon, dueLabel } from '../parse/so.js';
 import { saveField, saveStatus, saveNote } from '../persistence.js';
@@ -249,7 +249,6 @@ export function applyFilters() {
   const fpull = document.getElementById('fpull') ? document.getElementById('fpull').value : '';
   const fq = (document.getElementById('fq')?.value || '').trim().toUpperCase();
   const fnopo = !!document.getElementById('fnopo')?.checked;
-  showNoPOCount();
   // due-soon border: from each SO's full set of lines, so the filters don't change it
   state.soDue = Object.fromEntries(state.soGroups.map(g => [g.so, soDueDays(g.lines)]));
   state.filteredGroups = state.soGroups.map(g => {
@@ -278,6 +277,12 @@ export function applyFilters() {
   });
   state.soReg = {};
   state.filteredGroups.forEach(g => { state.soReg[g.so] = g; });
+  // what the filters leave on screen
+  const shown = document.getElementById('f-shown');
+  if (shown) {
+    const n = state.filteredGroups.reduce((t, g) => t + g.lines.length, 0);
+    shown.textContent = `${n} פריטים · ${state.filteredGroups.length} הזמנות`;
+  }
   renderSOList();
 }
 

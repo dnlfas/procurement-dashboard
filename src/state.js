@@ -60,10 +60,3 @@ export function poMarkAttrs(r) {
   if (m === 'unwritten') return { cls: ' no-po-unw', title: 'מספר ה-PO לא רשום בשורה — מכוסה בדוח הרכש: ' + r.alloc.map(a => a.po.poNum + ' (' + a.qty + ')').join(', ') };
   return { cls: '', title: '' };
 }
-// Count for the "ללא PO" filter: open lines (not cancelled) with a no-PO border
-export function showNoPOCount() {
-  const el = typeof document !== 'undefined' && document.getElementById('fnopo-n');
-  if (!el) return;
-  const n = state.soGroups.reduce((t, g) => t + g.lines.filter(x => x.status !== 'cancelled' && x.status !== 'cancelled_bts' && poMark(x)).length, 0);
-  el.textContent = n ? '(' + n + ')' : '';
-}

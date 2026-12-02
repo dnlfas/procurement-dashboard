@@ -1,4 +1,4 @@
-import { state, NK, TODAY, STATUS_CLS, rowStCls, poMarkAttrs, showNoPOCount } from './state.js';
+import { state, NK, TODAY, STATUS_CLS, rowStCls, poMarkAttrs } from './state.js';
 import { toast, autoH } from './utils.js';
 import { mergeTracker, TRACKER_KEY } from './tracker.js';
 import { mergeFollowups, FU_KEY } from './followup.js';
@@ -116,7 +116,6 @@ function refreshPOMark(el, row) {
   mpn.classList.remove('no-po', 'no-po-unw');
   if (pm.cls) mpn.classList.add(pm.cls.trim());
   mpn.title = (row.desc || row.mpn) + (pm.title ? '\n' + pm.title : '');
-  showNoPOCount();
 }
 
 // Keep the line's row color in step with its status dropdown
