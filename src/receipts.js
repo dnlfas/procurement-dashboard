@@ -13,6 +13,7 @@ const CLOSED = ['supplied', 'cancelled', 'cancelled_bts'];
 
 let snap = null;        // { fp, ts, lines: { 'PO|MPN': {...} }, received: [...] }
 let loaded = false;     // the server copy has been read (never save over it before that)
+let inMemory = false;   // snap was taken from the report on screen just before an upload replaced it
 let lastSaved = '';
 
 const up = v => String(v ?? '').trim().toUpperCase();
@@ -63,7 +64,7 @@ function fingerprint(cur) {
 
 // Start of linkPOtoSO, before allocation: compare the loaded report with the snapshot
 export function detectReceipts() {
-  if (!loaded || !snap || !snap.fp || !state.poRows.length) return;
+  if ((!loaded && !inMemory) || !snap || !snap.fp || !state.poRows.length) return;
   const cur = current();
   if (fingerprint(cur) === snap.fp) return;
   const found = [];
@@ -109,21 +110,34 @@ export function detectReceipts() {
 }
 
 // End of linkPOtoSO, after allocation: the loaded report and the SO lines each line covers become the new baseline
-export function saveSnapshot() {
-  if (!loaded || !state.poRows.length) return;
+function buildSnapshot() {
   const cur = current();
   state.allRows.forEach(r => (r.alloc || []).forEach(a => {
     const k = keyOf(a.po.poNum, a.po.mpn);
     if (cur[k]) cur[k].alloc.push([r.nk, a.qty]);
   }));
-  const next = { fp: fingerprint(cur), ts: Date.now(), lines: cur, received: prune(snap && snap.received) };
+  return { fp: fingerprint(cur), ts: Date.now(), lines: cur, received: prune(snap && snap.received) };
+}
+export function saveSnapshot() {
+  if ((!loaded && !inMemory) || !state.poRows.length) return;
+  const next = buildSnapshot();
   const body = JSON.stringify({ ...next, ts: 0 });
   if (body === lastSaved) { snap = next; return; }
   lastSaved = body;
   snap = next;
   const json = JSON.stringify(next);
   try { localStorage.setItem(KEY, json); } catch (e) {}
-  fetch('/api/overrides?doc=poseen', { method: 'POST', body: json, headers: { 'Content-Type': 'application/json' } }).catch(() => {});
+  // never overwrite the shared copy before it has been read
+  if (loaded) fetch('/api/overrides?doc=poseen', { method: 'POST', body: json, headers: { 'Content-Type': 'application/json' } }).catch(() => {});
+}
+
+// Called just before a new PO report replaces the one on screen: the report on screen becomes what the new one is
+// compared with, so detection works without a saved baseline (fresh deploy, another device, server not read yet).
+export function rememberLoadedReport() {
+  if (!state.poLoaded || !state.poRows.length || !state.allRows.length) return;
+  const onScreen = buildSnapshot();
+  if (!snap || snap.fp !== onScreen.fp) snap = { ...onScreen, received: prune(snap && snap.received) };
+  inMemory = true;
 }
 
 // Received entries from the last RECEIVED_DAYS, for the suppliers view

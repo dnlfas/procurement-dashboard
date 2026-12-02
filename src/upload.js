@@ -2,6 +2,7 @@ import { state, TODAY, SETTINGS_KEY } from './state.js';
 import { toast } from './utils.js';
 import { parseRows, buildGroups } from './parse/so.js';
 import { parsePORows, linkPOtoSO } from './parse/po.js';
+import { rememberLoadedReport } from './receipts.js';
 import { applyOverridesToRows } from './persistence.js';
 
 // Callbacks set by main.js
@@ -157,6 +158,7 @@ export async function handleTopbarUpload(e, type) {
           if (_onSOLoaded) _onSOLoaded(null);
           showStatus('✓ SO עודכן — ' + state.allRows.length + ' שורות', 'var(--grn)');
         } else {
+          rememberLoadedReport(); // compare the new report with the one on screen (received POs)
           state.poRows = parsePORows(raw);
           state.poLoaded = true;
           linkPOtoSO();

@@ -2,6 +2,7 @@ import { state, SETTINGS_KEY } from './state.js';
 import { p2, toast } from './utils.js';
 import { parseRows, buildGroups } from './parse/so.js';
 import { parsePORows, linkPOtoSO } from './parse/po.js';
+import { rememberLoadedReport } from './receipts.js';
 import { applyOverridesToRows } from './persistence.js';
 import { withXLSX } from './upload.js';
 
@@ -124,6 +125,7 @@ export async function fetchNow() {
         try {
           const wb2 = XLSX.read(poBuf, { type: 'array', cellDates: true, dense: true });
           const raw2 = XLSX.utils.sheet_to_json(wb2.Sheets[wb2.SheetNames[0]], { defval: '' });
+          rememberLoadedReport(); // compare with the report on screen (received POs)
           state.poRows = parsePORows(raw2);
           state.poLoaded = true;
           linkPOtoSO();
