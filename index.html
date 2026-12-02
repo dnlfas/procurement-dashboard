@@ -525,6 +525,7 @@
       <span id="sopo-quote-info" class="sopo-muted"></span>
       <button class="btn btn-ghost" id="sopo-online" onclick="sopoOnline()" title="Octopart / FindChips / Digi-Key / Mouser דרך חיפוש AI — רק מחירים שנקראו מדף שנפתח נחשבים מאומתים">🌐 בדיקת מחיר אונליין</button>
       <button class="btn btn-ghost" id="sopo-rfq" onclick="sopoRFQ()" title="טבלה לשורות המסומנות: MPN וכמות — מועתקת להדבקה במייל RFQ חדש">📧 טבלת RFQ</button>
+      <label class="chk" title="מוסיף עמודת Target Price — מחיר המכירה ב-SO פחות 7% מרווח מינימלי, במטבע ה-SO"><input type="checkbox" id="sopo-rfq-price" onchange="try{localStorage.setItem('oo_rfq_price',this.checked?'1':'')}catch(e){}"> עם מחיר יעד</label>
     </div>
     <div style="overflow:auto;flex:1;min-height:120px">
       <table class="import-tbl sopo-tbl">

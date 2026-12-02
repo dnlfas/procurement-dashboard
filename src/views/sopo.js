@@ -3,7 +3,7 @@ import { state, TODAY } from '../state.js';
 import { esc, fd, toast } from '../utils.js';
 import { withXLSX } from '../upload.js';
 import {
-  DEFAULT_RATES, cur3, fmtCur, parseQuoteSheet, matchQuotes, orderQty, arrivalDate,
+  DEFAULT_RATES, SOPO_RULES, cur3, fmtCur, parseQuoteSheet, matchQuotes, orderQty, arrivalDate,
   onlineMedian, onlineOffers, runChecks, worstLevel, pickBest, toPriorityTSV, priorityCur, mergeRows, parseCatalogPrices, mpnMatch,
 } from '../sopo/engine.js';
 import { needsPO } from '../tracker.js';
@@ -94,6 +94,8 @@ function openSession(key, rows, batch, title, defSel) {
   else loadFX();
   loadPriceCache().then(() => { if (!S) return; applyCachedPrices(S.noOnline); S.ready = true; rematch(); render(); });
   document.getElementById('sopo-title').textContent = title;
+  const rp = document.getElementById('sopo-rfq-price');
+  if (rp) try { rp.checked = localStorage.getItem('oo_rfq_price') === '1'; } catch (e) {}
   const f = document.getElementById('sopo-filter');
   f.value = ''; f.style.display = batch ? '' : 'none';
   document.getElementById('sopo-modal').style.display = 'flex';
@@ -322,21 +324,27 @@ export async function sopoOnline() {
 // ── RFQ table ───────────────────────────────────────────────────
 // Selected lines → MPN / Quantity, copied as a table for a new RFQ email.
 // The same part on several lines (batch mode) is one row with the combined quantity.
-function rfqRows() {
+// With "עם מחיר יעד": a Target Price column (SO sell price less the minimum margin, in the SO currency);
+// the same part at different target prices stays on separate rows.
+export const rfqTarget = l => l.price > 0 ? Math.round(l.price * (1 - SOPO_RULES.minMargin) * 10000) / 10000 : 0;
+export function rfqRows(lines, withPrice) {
   const rows = [], by = {};
-  S.lines.filter(l => l.sel).forEach(l => {
-    const k = String(l.mpn).trim().toUpperCase();
+  lines.filter(l => l.sel).forEach(l => {
+    const target = withPrice ? rfqTarget(l) : 0;
+    const k = String(l.mpn).trim().toUpperCase() + (withPrice ? '|' + target + '|' + l.currency : '');
     if (by[k]) { by[k].qty += l.need; return; }
-    rows.push(by[k] = { mpn: l.mpn.trim(), qty: l.need });
+    rows.push(by[k] = { mpn: l.mpn.trim(), qty: l.need, target, currency: target ? l.currency : '' });
   });
   return rows;
 }
 
 export async function sopoRFQ() {
-  const rows = rfqRows();
+  const withPrice = !!document.getElementById('sopo-rfq-price')?.checked;
+  const rows = rfqRows(S.lines, withPrice);
   if (!rows.length) { toast('סמן שורות לטבלת RFQ'); return; }
-  const table = rows.map(r => [r.mpn, r.qty]);
-  const head = ['MPN', 'Quantity'];
+  const table = rows.map(r => withPrice ? [r.mpn, r.qty, r.target || '', r.currency] : [r.mpn, r.qty]);
+  const head = withPrice ? ['MPN', 'Quantity', 'Target Price', 'Currency'] : ['MPN', 'Quantity'];
+  const noPrice = withPrice ? rows.filter(r => !r.target).length : 0;
   const td = (v, h) => `<${h ? 'th' : 'td'} style="border:1px solid #999;padding:4px 8px;text-align:left;color:#000;${h ? 'background:#e8eef7;' : ''}">${esc(String(v))}</${h ? 'th' : 'td'}>`;
   const html = `<table style="border-collapse:collapse;font-family:Arial,sans-serif;font-size:10pt" dir="ltr"><tr>${head.map(h => td(h, true)).join('')}</tr>`
     + table.map(r => `<tr>${r.map(v => td(v)).join('')}</tr>`).join('') + '</table>';
@@ -344,7 +352,7 @@ export async function sopoRFQ() {
   try {
     if (window.ClipboardItem) await navigator.clipboard.write([new ClipboardItem({ 'text/html': new Blob([html], { type: 'text/html' }), 'text/plain': new Blob([tsv], { type: 'text/plain' }) })]);
     else await navigator.clipboard.writeText(tsv);
-    toast(`📧 טבלת RFQ עם ${table.length} פריטים הועתקה — הדבק במייל חדש`);
+    toast(`📧 טבלת RFQ עם ${table.length} פריטים הועתקה${withPrice ? ' (עם מחיר יעד)' : ''} — הדבק במייל חדש` + (noPrice ? ` · ${noPrice} ללא מחיר מכירה` : ''));
   } catch (e) {
     toast('⚠ ההעתקה ללוח נכשלה');
   }
