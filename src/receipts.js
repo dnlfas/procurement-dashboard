@@ -62,14 +62,54 @@ function fingerprint(cur) {
   return keys.length + '/' + keys.reduce((t, k) => t + cur[k].qtyR, 0) + '/' + h;
 }
 
+const poNo = po => { const m = String(po || '').match(/(\d+)\s*$/); return m ? +m[1] : 0; };
+
+// A line marked received that the loaded report still lists as open (an older report was loaded in between, or the
+// PO was re-opened) was not received: drop the mark, its notes, and the "בבקרת איכות" it set on the SO lines.
+function reconcile(cur) {
+  if (!snap || !(snap.received || []).length) return 0;
+  const keep = [], undone = [];
+  for (const r of snap.received) {
+    const now = cur[keyOf(r.po, r.mpn)];
+    const leftAfter = (r.qtyR || r.qty) - r.qty;        // open qty the receipt left
+    (now && now.qtyR > leftAfter ? undone : keep).push(r);
+  }
+  if (!undone.length) return 0;
+  for (const r of undone) {
+    const stamp = `ב-${r.po} · ${dm(r.at)}`;
+    const touched = r.so || state.allRows.filter(x => (state.notes[x.nk] || '').split('\n').some(l => l.startsWith('התקבל') && l.includes(stamp)))
+      .map(x => ({ nk: x.nk, legacy: true }));
+    for (const t of touched) {
+      const lines = (state.notes[t.nk] || '').split('\n').filter(l => !(l.startsWith('התקבל') && l.includes(stamp)));
+      if (lines.length) state.notes[t.nk] = lines.join('\n'); else delete state.notes[t.nk];
+      if (state.statusOvr[t.nk] !== 'qc' || !t.set && !t.legacy) continue;
+      // back to what it was; for marks made before this was recorded, let the PO report decide again
+      if (t.prev !== undefined) state.statusOvr[t.nk] = t.prev; else delete state.statusOvr[t.nk];
+      const row = state.allRows.find(x => x.nk === t.nk);
+      // it was covered by a PO that is still open: ordered (a reload re-reads the SO report and re-infers it)
+      if (row) { row.status = t.prev || 'ordered'; row.cov = 'green'; }
+    }
+  }
+  snap.received = keep;
+  return undone.length;
+}
+
 // Start of linkPOtoSO, before allocation: compare the loaded report with the snapshot
 export function detectReceipts() {
-  if ((!loaded && !inMemory) || !snap || !snap.fp || !state.poRows.length) return;
+  if ((!loaded && !inMemory) || !snap || !state.poRows.length) return;
   const cur = current();
-  if (fingerprint(cur) === snap.fp) return;
+  const nUndone = reconcile(cur);
+  if (nUndone) {
+    persistSO();
+    setTimeout(() => toast(`↩ ${nUndone} שורות PO שסומנו כהתקבלו עדיין פתוחות בדוח — הסימון בוטל`), 0);
+  }
+  if (!snap.fp || fingerprint(cur) === snap.fp) return;
+  // POs newer than anything in the loaded report can't be in it (an older report): never "received"
+  const maxNo = Math.max(0, ...Object.values(cur).map(l => poNo(l.po)));
   const found = [];
   for (const [k, old] of Object.entries(snap.lines || {})) {
     const now = cur[k] ? cur[k].qtyR : 0;
+    if (!cur[k] && poNo(old.po) > maxNo) continue;
     if (old.qtyR > now) found.push({ ...old, qty: old.qtyR - now, full: !cur[k] || now <= 0 });
   }
   // a new report replaces the baseline whatever happens next
@@ -82,6 +122,7 @@ export function detectReceipts() {
   const at = Date.now();
   let nSO = 0;
   for (const r of found) {
+    r.so = []; // SO lines this receipt touched, so it can be undone
     let left = r.qty;
     for (const [nk, q] of r.alloc || []) {
       if (left <= 0) break;
@@ -96,17 +137,23 @@ export function detectReceipts() {
         : `התקבלו ${got} מתוך ${q} יח׳ ב-${r.po} · ${dm(at)}`;
       const lines = (state.notes[nk] || '').split('\n').filter(Boolean);
       if (!lines.includes(note)) { lines.push(note); state.notes[nk] = lines.join('\n'); }
+      const touch = { nk, prev: state.statusOvr[nk], set: false };
       if (got >= q && STATUS_RANK.indexOf(st) < STATUS_RANK.indexOf('qc')) {
-        state.statusOvr[nk] = 'qc'; row.status = 'qc'; row.cov = 'green'; nSO++;
+        state.statusOvr[nk] = 'qc'; row.status = 'qc'; row.cov = 'green'; nSO++; touch.set = true;
       }
+      r.so.push(touch);
     }
     delete r.alloc;
     snap.received = (snap.received || []).concat({ ...r, at });
   }
   snap.received = prune(snap.received);
+  persistSO();
+  setTimeout(() => toast(`📦 זוהו ${found.length} שורות PO שהתקבלו` + (nSO ? ` · ${nSO} שורות SO עודכנו לבבקרת איכות` : '')), 0);
+}
+
+function persistSO() {
   try { localStorage.setItem('oo_status', JSON.stringify(state.statusOvr)); localStorage.setItem(NK, JSON.stringify(state.notes)); } catch (e) {}
   import('./persistence.js').then(m => m.syncOverrides());
-  setTimeout(() => toast(`📦 זוהו ${found.length} שורות PO שהתקבלו` + (nSO ? ` · ${nSO} שורות SO עודכנו לבבקרת איכות` : '')), 0);
 }
 
 // End of linkPOtoSO, after allocation: the loaded report and the SO lines each line covers become the new baseline
