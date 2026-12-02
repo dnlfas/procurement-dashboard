@@ -4,6 +4,7 @@ import { _findKey } from './so.js';
 import { buildGroups } from './so.js';
 import { applyOverridesToRows } from '../persistence.js';
 import { syncOverrides } from '../persistence.js';
+import { detectReceipts, saveSnapshot } from '../receipts.js';
 
 export function parsePORows(raw) {
   if (!raw.length) return [];
@@ -118,6 +119,8 @@ export function allocatePOs(byMPNList) {
 
 export function linkPOtoSO() {
   if (!state.poLoaded || !state.allRows.length) return;
+  // lines the previous report had and this one doesn't were received: their SO lines leave demand before allocation
+  detectReceipts();
   const byMPNList = {};
   state.poRows.forEach(p => { const k = p.mpn.trim().toUpperCase(); if (!byMPNList[k]) byMPNList[k] = []; byMPNList[k].push(p); });
   allocatePOs(byMPNList);
@@ -150,4 +153,5 @@ export function linkPOtoSO() {
     syncOverrides();
   }
   state.soGroups = buildGroups(state.allRows);
+  saveSnapshot();
 }

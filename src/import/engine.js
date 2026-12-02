@@ -1,4 +1,4 @@
-import { state, TODAY, NK } from '../state.js';
+import { state, TODAY, NK, isBackwards } from '../state.js';
 import { toast } from '../utils.js';
 import { withXLSX } from '../upload.js';
 import { buildGroups } from '../parse/so.js';
@@ -9,13 +9,8 @@ import { applyFilters } from '../views/employee.js';
 const FIELD_LABELS = { tracking: 'מעקב', supplier: 'ספק', poNum: 'PO רכש', custPO: 'PO לקוח', status: 'סטטוס', notes: 'הערה', deliveryDate: 'ת. אספקה' };
 const STATUS_HE = { 'ordered':'הוזמן מהספק','waiting_wh':'ממתין במחסן המוצא','in_transit':'נחת בארץ','customs_sub':'הגשות למכס','customs_rel':'שוחרר ממכס','delivery_bts':'בשליחות ל-BTS','qc':'בבקרת איכות','supplied':'סופק ללקוח','partial':'סופק חלקי','waiting_cust':'ממתין לאספקה','cancelled':'בוטל' };
 
-// How far along a line is. A document never moves a line backwards (e.g. an order confirmation arriving after
-// the shipping notice): that status change and its note are left out.
-const STATUS_RANK = ['none', 'pending', 'sourcing', 'ordered', 'waiting_wh', 'in_transit', 'customs_sub', 'customs_rel', 'delivery_bts', 'qc', 'partial', 'waiting_cust', 'supplied'];
-const isBackwards = (row, st) => {
-  const cur = STATUS_RANK.indexOf(row ? (state.statusOvr[row.nk] ?? row.status) : '');
-  return STATUS_RANK.indexOf(st) >= 0 && cur > STATUS_RANK.indexOf(st);
-};
+// A document never moves a line backwards (e.g. an order confirmation arriving after the shipping notice):
+// that status change and its note are left out — isBackwards (state.js).
 
 export function openImportModal() {
   state._importFile = null; state._importExcelRows = null;

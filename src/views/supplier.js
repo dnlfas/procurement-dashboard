@@ -4,6 +4,7 @@ import { renderCoverage } from './boss.js';
 import { renderSSP } from './ssp.js';
 import { cur3, fxConvert, DEFAULT_RATES, SOPO_RULES } from '../sopo/engine.js';
 import { loadLinks, linksFor, linkStatus } from '../sopolink.js';
+import { recentReceipts } from '../receipts.js';
 
 const CUR_SYM = { USD: '$', EUR: '€', GBP: '£', ILS: '₪' };
 const money = (v, cur) => { const c = cur3(cur) || cur || ''; return (CUR_SYM[c] || (c ? c + ' ' : '')) + v.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: v < 1 ? 4 : 2 }); };
@@ -58,15 +59,22 @@ export function renderSuppliers() {
   const byS = {};
   state.poRows.forEach(r => {
     const k = r.supplier || '— ללא ספק';
-    if (!byS[k]) byS[k] = { supplier: k, rows: [], ovrVal: 0, totalVal: 0 };
+    if (!byS[k]) byS[k] = { supplier: k, rows: [], rcv: [], ovrVal: 0, totalVal: 0 };
     byS[k].rows.push(r);
     byS[k].totalVal += r.valILS;
     if (r.isOvr) byS[k].ovrVal += r.valILS;
   });
+  // PO lines received in the last 14 days (gone from the report): shown greyed, not counted
+  recentReceipts().forEach(x => {
+    const k = x.supplier || '— ללא ספק';
+    if (!byS[k]) byS[k] = { supplier: k, rows: [], rcv: [], ovrVal: 0, totalVal: 0 };
+    byS[k].rcv.push({ poNum: x.po, mpn: x.mpn, desc: x.desc || '', dd: x.dd ? new Date(x.dd) : null, qtyO: x.qty, qtyS: x.qty, qtyR: 0,
+      valILS: 0, isOvr: false, isPartial: false, unitPrice: x.unitPrice || 0, currency: x.currency || '', received: { at: x.at, qty: x.qty, full: x.full } });
+  });
 
   let groups = Object.values(byS).sort((a, b) => b.ovrVal - a.ovrVal || b.totalVal - a.totalVal);
   if (q) {
-    groups = groups.filter(g => g.supplier.toLowerCase().includes(q) || g.rows.some(r => r.mpn.toLowerCase().includes(q) || r.poNum.toLowerCase().includes(q)));
+    groups = groups.filter(g => g.supplier.toLowerCase().includes(q) || g.rows.concat(g.rcv).some(r => r.mpn.toLowerCase().includes(q) || r.poNum.toLowerCase().includes(q)));
   }
   if (ovrOnly) groups = groups.filter(g => g.rows.some(r => r.isOvr));
 
@@ -79,15 +87,16 @@ export function renderSuppliers() {
     const ovrRows = g.rows.filter(r => r.isOvr);
     const partialRows = g.rows.filter(r => r.isPartial);
     const matched = crossSO ? g.rows.filter(r => soMPNs.has(r.mpn.trim().toUpperCase())) : [];
-    const covPct = Math.round((g.rows.length - ovrRows.length) / g.rows.length * 100);
-    const tlActual = ovrRows.length === g.rows.length ? 'r' : ovrRows.length > 0 ? 'o' : 'g';
+    const covPct = g.rows.length ? Math.round((g.rows.length - ovrRows.length) / g.rows.length * 100) : 100;
+    const tlActual = g.rows.length && ovrRows.length === g.rows.length ? 'r' : ovrRows.length > 0 ? 'o' : 'g';
     const cc = tlActual === 'r' ? 'cr' : tlActual === 'o' ? 'co' : 'cg';
     const sid = 'sp_' + g.supplier.replace(/[^a-zA-Z0-9]/g, '_').slice(0, 20);
-    const mpnMatch = !!q && g.rows.some(r => r.mpn.toLowerCase().includes(q) || r.poNum.toLowerCase().includes(q));
+    const mpnMatch = !!q && g.rows.concat(g.rcv).some(r => r.mpn.toLowerCase().includes(q) || r.poNum.toLowerCase().includes(q));
 
     const badges = [];
     if (ovrRows.length) badges.push(`<span class="badge b-r" title="שורות PO שתאריך האספקה של הספק עבר">🔴 ${ovrRows.length} באיחור</span>`);
     if (partialRows.length) badges.push(`<span class="badge b-o" title="שורות PO שסופקו חלקית — יש יתרה לאספקה">◑ ${partialRows.length} חלקי</span>`);
+    if (g.rcv.length) badges.push(`<span class="badge b-g" title="שורות PO שנעלמו מדוח הרכש האחרון — סומנו כהתקבלו (מוצגות 14 יום)">✓ ${g.rcv.length} התקבלו</span>`);
     if (crossSO && matched.length) badges.push(`<span class="badge b-a" title="שורות PO שהפריט שלהן מופיע בהזמנת לקוח פתוחה">🔗 ${matched.length} מחובר SO</span>`);
 
     const ovrValFmt = ovrRows.length ? ` · ₪${Math.round(g.ovrVal / 1000)}K באיחור` : '';
@@ -115,7 +124,7 @@ export function renderSuppliers() {
         </div>
       </div>
       <div class="sodet${mpnMatch ? ' open' : ''}" id="det_${sid}">
-        <div class="dtwrap">${buildPOTable(g.rows, soMPNs, crossSO)}</div>
+        <div class="dtwrap">${buildPOTable(g.rows.concat(g.rcv), soMPNs, crossSO)}</div>
       </div>
     </div>`;
   }).join('');
@@ -125,6 +134,8 @@ export function renderSuppliers() {
 // POs with late lines first, then by earliest due date; lines inside a PO the same way.
 export function buildPOTable(rows, soMPNs, crossSO) {
   const byDate = (a, b) => {
+    // received lines (greyed) after the open ones
+    if (!a.received !== !b.received) return a.received ? 1 : -1;
     if (a.isOvr && !b.isOvr) return -1; if (!a.isOvr && b.isOvr) return 1;
     if (!a.dd) return 1; if (!b.dd) return -1; return a.dd - b.dd;
   };
@@ -156,10 +167,13 @@ export function buildPOTable(rows, soMPNs, crossSO) {
     const first = lines.find(r => r.dd);
     const due = first ? (first.isOvr ? `<span class="db db-r">${Math.floor((TODAY - first.dd) / 86400000)}י׳</span>` : '') + fd(first.dd) : '';
     const bell = po !== '—' ? `<button class="bics" title="הגדר תזכורת" onclick="event.stopPropagation();openNotifyModal('${esc(po)}')">🔔</button>` : '';
-    const head = `<tr class="po-grp${ovr ? ' po-grp-ovr' : ''}"><td colspan="${cols}">
+    const rcvAll = lines.every(r => r.received);
+    const rcvAt = rcvAll ? Math.max(...lines.map(r => r.received.at)) : 0;
+    const head = `<tr class="po-grp${ovr ? ' po-grp-ovr' : ''}${rcvAll ? ' po-rcv' : ''}"><td colspan="${cols}">
       <span class="po-grp-num">${esc(po)}</span>${bell}
       <span class="po-grp-meta">${lines.length} שורות · ₪${Math.round(val).toLocaleString()}${due ? ' · אספקה ' + due : ''}</span>
       ${ovr ? `<span class="badge b-r">🔴 ${ovr} באיחור</span>` : ''}
+      ${rcvAll ? `<span class="badge b-g" title="ההזמנה לא מופיעה עוד בדוח הרכש — סומנה כהתקבלה">✓ התקבל ${fd(new Date(rcvAt))}</span>` : ''}
       ${custLate ? `<span class="badge b-o" title="הספק יספק אחרי התאריך שהובטח ללקוח">⚠ ${custLate} אחרי מועד הלקוח</span>` : ''}
     </td></tr>`;
     return head + lines.map(r => {
@@ -170,11 +184,12 @@ export function buildPOTable(rows, soMPNs, crossSO) {
       const links = hasLinks ? linksFor(r.poNum, r.mpn) : [];
       const late = lateForCust(links);
       const lateB = late.length ? ` <span class="db db-o" title="הלקוח צריך עד ${late.map(l => fd(l.soDd) + ' (' + l.so + ')').join(', ')}">⚠ ${fd(late.reduce((a, l) => l.soDd < a ? l.soDd : a, late[0].soDd))}</span>` : '';
-      return `<tr class="${r.isOvr ? 'lno' : ''}">
+      const rcvB = r.received ? ` <span class="db db-g" title="השורה לא מופיעה עוד בדוח הרכש (או שהיתרה ירדה) — סומנה כהתקבלה">✓ ${r.received.full ? 'התקבל' : 'התקבלו ' + r.received.qty} ${fd(new Date(r.received.at))}</span>` : '';
+      return `<tr class="${r.isOvr ? 'lno' : ''}${r.received ? ' po-rcv' : ''}">
       <td style="text-align:center"><span class="lntl tl-${tl}"></span></td>
       <td><div class="mpn" title="${esc(r.mpn)}">${esc(r.mpn)}</div></td>
       <td style="font-size:11px;color:var(--txt2);max-width:140px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${esc(r.desc)}">${esc(r.desc)}</td>
-      <td class="ddate ${dc}">${dayB}${fd(r.dd)}${lateB}</td>
+      <td class="ddate ${r.received ? '' : dc}">${dayB}${fd(r.dd)}${lateB}${rcvB}</td>
       <td class="qty">${r.qtyO}</td>
       <td class="qty" style="${r.qtyS > 0 ? 'color:var(--grn)' : ''}">${r.qtyS}</td>
       <td class="qty" style="${r.isOvr ? 'color:var(--red)' : ''}">${r.qtyR}</td>

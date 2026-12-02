@@ -6,7 +6,8 @@ const PATHNAMES = {
   overrides: 'procurement/overrides.json',
   rfq: 'procurement/rfq.json',
   pricecache: 'procurement/pricecache.json', // SO → PO online price checks, keyed by MPN|qty
-  sopolink: 'procurement/sopolink.json',     // Priority SO↔PO link report (sell and buy price per linked line)
+  sopolink: 'procurement/sopolink.json',
+  poseen: 'procurement/poseen.json',         // last PO report seen + POs detected as received     // Priority SO↔PO link report (sell and buy price per linked line)
 };
 
 module.exports = async function handler(req, res) {

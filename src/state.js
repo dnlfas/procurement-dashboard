@@ -60,3 +60,10 @@ export function poMarkAttrs(r) {
   if (m === 'unwritten') return { cls: ' no-po-unw', title: 'מספר ה-PO לא רשום בשורה — מכוסה בדוח הרכש: ' + r.alloc.map(a => a.po.poNum + ' (' + a.qty + ')').join(', ') };
   return { cls: '', title: '' };
 }
+
+// How far along a line is; documents and PO receipts never move a line backwards
+export const STATUS_RANK = ['none', 'pending', 'sourcing', 'ordered', 'waiting_wh', 'in_transit', 'customs_sub', 'customs_rel', 'delivery_bts', 'qc', 'partial', 'waiting_cust', 'supplied'];
+export const isBackwards = (row, st) => {
+  const cur = STATUS_RANK.indexOf(row ? (state.statusOvr[row.nk] ?? row.status) : '');
+  return STATUS_RANK.indexOf(st) >= 0 && cur > STATUS_RANK.indexOf(st);
+};

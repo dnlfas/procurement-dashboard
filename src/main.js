@@ -44,6 +44,7 @@ import {
 // ── Views: Supplier ───────────────────────────────────────────
 import { renderSupplierKPIs, renderSuppliers, buildPOTable } from './views/supplier.js';
 import { sopoLinkFile, loadLinksFromServer } from './sopolink.js';
+import { loadSeenFromServer } from './receipts.js';
 
 // ── Views: SSP ────────────────────────────────────────────────
 import { renderSSP, toggleSSP, togCG, togSODetail, sspShowAll } from './views/ssp.js';
@@ -177,7 +178,7 @@ setApiCallbacks(function onDataLoaded(type) {
 // ─────────────────────────────────────────────────────────────
 async function initApp() {
   showVersion();
-  await Promise.all([loadOverridesFromBlob(), loadRFQFromServer(), loadLinksFromServer()]);
+  await Promise.all([loadOverridesFromBlob(), loadRFQFromServer(), loadLinksFromServer(), loadSeenFromServer()]);
   updateImportBadge();
   refreshDataStatus();
   // If data already loaded (via wizard), render
