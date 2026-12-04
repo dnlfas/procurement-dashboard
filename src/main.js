@@ -73,7 +73,7 @@ import {
 import {
   openImportModal, closeImportModal, importSelectTab, handleImportFile,
   submitImportParse, openImportPreview, closeImportPreview,
-  importChkChange, importToggleAll, applyImportChanges, applyPendingCustPOs, importEditMpn, importSetMpn,
+  importChkChange, importToggleAll, applyImportChanges, applyPendingCustPOs, importEditMpn, importSetMpn, undoLastImport,
   injectTempOrders, injectSOImports, updateImportBadge
 } from './import/engine.js';
 
@@ -248,7 +248,7 @@ Object.assign(window, {
   // import
   openImportModal, closeImportModal, importSelectTab, handleImportFile,
   submitImportParse, openImportPreview, closeImportPreview,
-  importChkChange, importToggleAll, applyImportChanges, applyPendingCustPOs, importEditMpn, importSetMpn,
+  importChkChange, importToggleAll, applyImportChanges, applyPendingCustPOs, importEditMpn, importSetMpn, undoLastImport,
   injectTempOrders, injectSOImports, updateImportBadge,
 
   // import email

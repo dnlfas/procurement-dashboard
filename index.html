@@ -463,6 +463,11 @@
   <div onclick="event.stopPropagation()" style="background:var(--sur);border:1px solid var(--bdr);border-radius:12px;padding:24px;width:min(560px,95vw);display:flex;flex-direction:column;gap:14px">
     <div style="font-size:16px;font-weight:700;color:var(--txtb)">📥 ייבוא נתונים</div>
     <div style="font-size:13px;color:var(--txt2)">ייבא עדכונים מאימייל, הודעת משלוח, חשבונית, PO לקוח או קובץ — ה-AI יחלץ את השינויים לאישור.</div>
+    <div id="import-undo" style="display:none;align-items:center;gap:8px;background:var(--sur2);border:1px solid var(--bdr);border-radius:6px;padding:6px 10px">
+      <span style="font-size:12px;color:var(--txt2)">ייבוא אחרון:</span>
+      <span id="import-undo-info" style="font-size:12px;font-family:var(--mono);color:var(--txt);flex:1"></span>
+      <button class="btn btn-ghost" style="font-size:12px;padding:3px 10px" onclick="undoLastImport()" title="מחזיר את השורות שהייבוא האחרון שינה לסטטוס, להערות ולשדות שהיו להן לפניו">↩ בטל ייבוא אחרון</button>
+    </div>
     <div style="display:flex;gap:0;border-bottom:1px solid var(--bdr)">
       <button class="import-tab on" id="import-tab-text" onclick="importSelectTab('text')">📝 הדבק טקסט</button>
       <button class="import-tab" id="import-tab-file" onclick="importSelectTab('file')">📎 העלה קובץ</button>

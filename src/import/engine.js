@@ -20,6 +20,7 @@ export function openImportModal() {
   document.getElementById('fi-import').value = '';
   document.getElementById('import-err').style.display = 'none';
   importSelectTab('text');
+  showUndo();
   document.getElementById('import-modal').style.display = 'flex';
   setTimeout(() => document.getElementById('import-ta').focus(), 80);
 }
@@ -101,19 +102,19 @@ export async function submitImportParse() {
   }
 }
 
-function matchByMpn(upd, mpnRaw) {
+function matchByMpn(upd, mpnRaw, rows = rows) {
   const mpnUp = (mpnRaw || '').trim().toUpperCase();
   const so = (upd.so || '').trim();
   const stripSfx = s => s.replace(/[-_](ND|CT|DKR|TR|T\/R|1|2|3|4|5|6|CT-ND|DKR-ND)$/, '');
   const mpnBase = stripSfx(mpnUp);
   const rowMpn = r => r.mpn.trim().toUpperCase();
   const rowBase = r => stripSfx(rowMpn(r));
-  if (so && mpnUp) { const r = state.allRows.find(x => x.so === so && rowMpn(x) === mpnUp); if (r) return [r]; }
-  if (mpnUp) { const rs = state.allRows.filter(x => rowMpn(x) === mpnUp); if (rs.length) return rs; }
-  if (mpnBase) { const rs = state.allRows.filter(x => rowBase(x) === mpnBase || rowMpn(x) === mpnBase || rowBase(x) === mpnUp); if (rs.length) return rs; }
-  if (mpnUp.length >= 5) { const rs = state.allRows.filter(x => { const rm = rowMpn(x); return rm.length >= 5 && (rm.startsWith(mpnUp) || mpnUp.startsWith(rm)); }); if (rs.length) return rs; }
+  if (so && mpnUp) { const r = rows.find(x => x.so === so && rowMpn(x) === mpnUp); if (r) return [r]; }
+  if (mpnUp) { const rs = rows.filter(x => rowMpn(x) === mpnUp); if (rs.length) return rs; }
+  if (mpnBase) { const rs = rows.filter(x => rowBase(x) === mpnBase || rowMpn(x) === mpnBase || rowBase(x) === mpnUp); if (rs.length) return rs; }
+  if (mpnUp.length >= 5) { const rs = rows.filter(x => { const rm = rowMpn(x); return rm.length >= 5 && (rm.startsWith(mpnUp) || mpnUp.startsWith(rm)); }); if (rs.length) return rs; }
   if (mpnUp.length >= 6) {
-    const rs = state.allRows.filter(x => {
+    const rs = rows.filter(x => {
       const rm = rowMpn(x);
       if (rm.length < 6) return false;
       const long = rm.length >= mpnUp.length ? rm : mpnUp;
@@ -134,23 +135,32 @@ function matchByMpn(upd, mpnRaw) {
 // manufacturer's ("NTR-SCDX" / original part number "SCDX"). Try the MPN, then the other number, then the catalog
 // number without the distributor's prefix ("NTR-SCDX" → "SCDX", exact only).
 export function matchUpdateToRows(upd) {
+  // A document that names its SO (e.g. a BTS shipping notice SH…) only ever updates lines of that SO
+  const so = String(upd.so || '').trim();
+  const soRows = so ? state.allRows.filter(x => x.so === so) : [];
+  const pool = soRows.length ? soRows : state.allRows;
   // a part number someone already linked by hand in the import preview
   for (const m of [upd.mpn, upd.supplierRef]) {
     const al = state.mpnAlias[String(m || '').trim().toUpperCase()];
-    const rs = al ? state.allRows.filter(x => x.mpn.trim().toUpperCase() === al) : [];
+    const rs = al ? pool.filter(x => x.mpn.trim().toUpperCase() === al) : [];
     if (rs.length) return rs;
   }
-  let rs = matchByMpn(upd, upd.mpn);
+  let rs = matchByMpn(upd, upd.mpn, pool);
   if (rs.length) return rs;
-  const exact = m => { const k = String(m || '').trim().toUpperCase(); return k ? state.allRows.filter(x => x.mpn.trim().toUpperCase() === k) : []; };
+  const exact = m => { const k = String(m || '').trim().toUpperCase(); return k ? pool.filter(x => x.mpn.trim().toUpperCase() === k) : []; };
   const ref = String(upd.supplierRef || '').trim();
   // an order / invoice number is not a part number: other numbers are only matched exactly
-  if (ref && /[A-Z]/i.test(ref)) rs = matchByMpn({}, ref); else rs = exact(ref);
+  if (ref && /[A-Z]/i.test(ref)) rs = matchByMpn({}, ref, pool); else rs = exact(ref);
   if (rs.length) return rs;
   for (const m of [upd.mpn, ref]) {
     const t = String(m || '').trim().match(/^[A-Z0-9]{2,4}-(.{3,})$/i);
     if (t && (rs = exact(t[1])).length) return rs;
   }
+  // A line with a part number that matched nothing stays unmatched (✎ links it). Only a document line with no part
+  // number at all (one tracking number for a whole PO) may fall back to the PO / customer PO — otherwise a single
+  // unknown part would update every line of that order.
+  if (String(upd.mpn || '').trim()) return [];
+  if (soRows.length) return soRows;
   if (upd.poNum) { const rs = state.allRows.filter(x => (x.poNum || state.fieldOvr[x.nk + '__po'] || '') === (upd.poNum || '')); if (rs.length) return rs; }
   if (upd.custPO) { const rs = state.allRows.filter(x => (x.custPO || state.fieldOvr[x.nk + '__custPO'] || '') === (upd.custPO || '')); if (rs.length) return rs; }
   return [];
@@ -272,6 +282,7 @@ export function openImportPreview(updates, sourceType, keep) {
 
   const srcLabel = { 'shipping_notice':'הודעת משלוח','customer_po':'PO לקוח','invoice':'חשבונית','coc':'תעודת התאמה','so_file':'הזמנת מכירה','other':'מסמך' }[sourceType] || 'מסמך';
   document.getElementById('import-preview-title').textContent = '📋 שינויים מוצעים מ' + srcLabel;
+  state._importLabel = srcLabel;
   const realChanges = state._importChanges.filter(c => !c.empty);
   document.getElementById('import-preview-sub').textContent = realChanges.length + ' שינויים ב-' + updates.length + ' פריטים';
   _renderPreviewTable();
@@ -369,8 +380,57 @@ export function _updateApplyCount() {
   document.getElementById('import-apply-count').textContent = txt;
 }
 
+// ── Undo ────────────────────────────────────────────────────────
+// Each applied import keeps what the lines it touched looked like before (overrides, status, notes, row fields),
+// so "↩ בטל ייבוא אחרון" in the import window can put them back. The last UNDO_KEEP imports, on this device.
+const UNDO_KEY = 'oo_import_undo', UNDO_KEEP = 5, FO_FIELDS = ['tracking', 'dd', 'supp', 'po', 'custPO'];
+const loadUndo = () => { try { return JSON.parse(localStorage.getItem(UNDO_KEY) || '[]'); } catch (e) { return []; } };
+const saveUndo = list => { try { localStorage.setItem(UNDO_KEY, JSON.stringify(list.slice(-UNDO_KEEP))); } catch (e) {} };
+function snapshotLines(nks) {
+  return nks.map(nk => {
+    const r = state.allRows.find(x => x.nk === nk) || {};
+    return { nk, fo: Object.fromEntries(FO_FIELDS.map(f => [f, state.fieldOvr[nk + '__' + f] ?? null])), st: state.statusOvr[nk] ?? null, note: state.notes[nk] ?? null,
+      row: { tracking: r.tracking, dd: r.dd ? r.dd.toISOString() : null, isOvr: r.isOvr, daysOvr: r.daysOvr, supplier: r.supplier, poNum: r.poNum, custPO: r.custPO, status: r.status, cov: r.cov } };
+  });
+}
+function showUndo() {
+  const el = document.getElementById('import-undo');
+  if (!el) return;
+  const last = loadUndo().slice(-1)[0];
+  el.style.display = last ? 'flex' : 'none';
+  if (last) {
+    const d = new Date(last.at);
+    document.getElementById('import-undo-info').textContent = `${last.label} · ${last.lines.length} שורות · ${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+  }
+}
+export function undoLastImport() {
+  const list = loadUndo();
+  const last = list.pop();
+  if (!last || !confirm(`לבטל את הייבוא "${last.label}"?\n${last.lines.length} שורות יחזרו לסטטוס, להערות ולשדות שהיו להן לפניו.`)) return;
+  last.lines.forEach(b => {
+    FO_FIELDS.forEach(f => { const k = b.nk + '__' + f; if (b.fo[f] === null) delete state.fieldOvr[k]; else state.fieldOvr[k] = b.fo[f]; });
+    if (b.st === null) delete state.statusOvr[b.nk]; else state.statusOvr[b.nk] = b.st;
+    if (b.note === null) delete state.notes[b.nk]; else state.notes[b.nk] = b.note;
+    const r = state.allRows.find(x => x.nk === b.nk);
+    if (r) Object.assign(r, b.row, { dd: b.row.dd ? new Date(b.row.dd) : null });
+  });
+  saveUndo(list);
+  try { localStorage.setItem('oo_fields', JSON.stringify(state.fieldOvr)); localStorage.setItem('oo_status', JSON.stringify(state.statusOvr)); localStorage.setItem(NK, JSON.stringify(state.notes)); } catch (e) {}
+  state.soGroups = buildGroups(state.allRows);
+  applyFilters();
+  renderBoss();
+  syncOverrides();
+  showUndo();
+  toast(`↩ הייבוא "${last.label}" בוטל — ${last.lines.length} שורות שוחזרו`);
+}
+
 export function applyImportChanges() {
   const toApply = state._importChanges.filter(c => c.checked && !c.empty);
+  const undoEntry = { at: Date.now(), label: state._importLabel || 'ייבוא',
+    lines: snapshotLines([...new Set(toApply.filter(c => c.row).map(c => c.row.nk))]) };
+  // Unmatched lines of a customer's new PO become a temporary order; a customer PO number on any other document
+  // (e.g. "הזמנתכם" on a BTS shipping notice) is just a reference, never a new order
+  const newCustPO = state._importSourceType === 'customer_po';
   let count = 0;
   toApply.forEach(c => {
     const { row, field, newVal } = c;
@@ -404,7 +464,7 @@ export function applyImportChanges() {
         state.notes[nk] = lines.join('\n');
       }
       count++;
-    } else if (c.upd.custPO) {
+    } else if (c.upd.custPO && newCustPO) {
       state.pendingCustPOs[c.upd.custPO] = c.upd;
       count++;
     }
@@ -412,7 +472,7 @@ export function applyImportChanges() {
 
   // Create temp SO entries
   const unmatchedByCustPO = new Map();
-  toApply.forEach(c => { if (!c.row && c.upd.custPO) unmatchedByCustPO.set(c.upd.custPO, (unmatchedByCustPO.get(c.upd.custPO) || new Set()).add(c.upd)); });
+  toApply.forEach(c => { if (!c.row && c.upd.custPO && newCustPO) unmatchedByCustPO.set(c.upd.custPO, (unmatchedByCustPO.get(c.upd.custPO) || new Set()).add(c.upd)); });
   if (unmatchedByCustPO.size) {
     const tempOrders = JSON.parse(localStorage.getItem('oo_temp_orders') || '{}');
     const custPOtoTSO = {};
@@ -464,8 +524,9 @@ export function applyImportChanges() {
   renderBoss();
   syncOverrides();
   updateImportBadge();
+  if (undoEntry.lines.length) saveUndo(loadUndo().concat(undoEntry));
   closeImportPreview();
-  toast('✓ ' + count + ' שינויים הוחלו');
+  toast('✓ ' + count + ' שינויים הוחלו' + (undoEntry.lines.length ? ' · אפשר לבטל בחלון הייבוא' : ''));
 }
 
 export function applyPendingCustPOs() {
