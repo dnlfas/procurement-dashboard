@@ -244,12 +244,14 @@ export function openImportPreview(updates, sourceType, keep) {
     }
   });
 
-  // Bulk waiting_wh expansion
+  // Bulk waiting_wh expansion: a forwarder's shipment out of the origin warehouse usually carries the other parts
+  // waiting there too. Offered only when the document's tracking is for a line we know is waiting in that warehouse
+  // (an unmatched line, e.g. from a distributor invoice, says nothing about it), and left unticked to opt in.
   const wwhTrackings = [];
   for (const c of state._importChanges) {
-    if (c.field === 'tracking' && c.newVal) {
-      const curSt = c.row ? (state.statusOvr[c.row.nk] ?? c.row.status) : null;
-      if ((!c.row || curSt === 'waiting_wh') && !wwhTrackings.includes(c.newVal)) wwhTrackings.push(c.newVal);
+    if (c.field === 'tracking' && c.newVal && c.row) {
+      const curSt = state.statusOvr[c.row.nk] ?? c.row.status;
+      if (curSt === 'waiting_wh' && !wwhTrackings.includes(c.newVal)) wwhTrackings.push(c.newVal);
     }
   }
   if (wwhTrackings.length) {
@@ -261,7 +263,7 @@ export function openImportPreview(updates, sourceType, keep) {
       if (coveredNks.has(row.nk)) continue;
       const oldVal = _currentVal(row, 'tracking');
       if (oldVal === bulkTracking) continue;
-      state._importChanges.push({ upd: { tracking: bulkTracking }, row, field: 'tracking', oldVal, newVal: bulkTracking, checked: true, empty: false, wwhBulk: true });
+      state._importChanges.push({ upd: { tracking: bulkTracking }, row, field: 'tracking', oldVal, newVal: bulkTracking, checked: false, empty: false, wwhBulk: true });
     }
   }
 
@@ -330,7 +332,7 @@ export function _renderPreviewTable() {
       return `<tr><td></td><td class="import-new">${mpnCell(c, i, c.upd.mpn || c.upd.custPO || c.upd.poNum || '—')}</td><td colspan="4" style="color:var(--txt2);font-size:11px">${c.row ? 'אין שינויים לעדכון' : '<span class="import-unmatched">לא נמצאה הזמנה — ✎ לשיוך</span>'}</td></tr>`;
     }
     const sectionHdr = (c.wwhBulk && (i === 0 || !state._importChanges[i - 1].wwhBulk))
-      ? `<tr><td colspan="6" style="padding:5px 8px;font-size:11px;color:var(--txt2);background:var(--sur2);border-top:1px solid var(--bdr)">📦 הזמנות נוספות ממתינות במחסן המוצא — עדכון מספר מעקב DHL</td></tr>` : '';
+      ? `<tr><td colspan="6" style="padding:5px 8px;font-size:11px;color:var(--txt2);background:var(--sur2);border-top:1px solid var(--bdr)">📦 הזמנות נוספות ממתינות במחסן המוצא — אותו מספר מעקב? סמן את מה שנשלח באותו משלוח</td></tr>` : '';
     const rowLabel = c.row ? c.row.so : '—';
     const mpnLabel = c.row ? c.row.mpn : (c.upd.mpn || c.upd.custPO || c.upd.poNum || '—');
     const trunc = v => v.length > 70 ? v.slice(0, 68) + '…' : v;
