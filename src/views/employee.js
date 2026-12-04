@@ -1,6 +1,6 @@
 import { state, TODAY, NK, STATUS_CLS, rowStCls, poMark, poMarkAttrs } from '../state.js';
 import { esc, fd, p2, autoH, expandNotes, toast } from '../utils.js';
-import { calcG, isShortCovered, soDueDays, isDueSoon, dueLabel } from '../parse/so.js';
+import { calcG, isShortCovered, soDueDays, isDueSoon, dueLabel, mapSOStatus, buildGroups as buildGroupsSO } from '../parse/so.js';
 import { saveField, saveStatus, saveNote } from '../persistence.js';
 import { trackSeen, inboxReason, ageDays, needsPO, ackLine, snoozeLine, ddFromKey } from '../tracker.js';
 import { isMOD } from './mod.js';
@@ -327,6 +327,7 @@ export function renderSOCard(g) {
         <button class="so-action-link" onclick="setSOStatus('${esc(g.so)}','ordered')" title="סמן הכל כ'הוזמן מהספק'">📦 הוזמן</button>
         <button class="so-action-link" onclick="setSOStatus('${esc(g.so)}','supplied')" title="סמן הכל כ'סופק ללקוח'">✅ סופק</button>
         <button class="so-action-link" onclick="setSOStatus('${esc(g.so)}','cancelled')" title="סמן הכל כ'בוטל'">❌ בוטל</button>
+        <button class="so-action-link" onclick="resetSOStatus('${esc(g.so)}')" title="מחק את כל הסטטוסים שנקבעו בדשבורד (ידנית או מייבוא) — השורות יחזרו לסטטוס מפריוריטי">↺ אפס סטטוס</button>
         <button class="so-action-link" onclick="openSOPO('${esc(g.so)}')" title="הפוך שורות להזמנות רכש לפי הצעות ספקים — עם בדיקת מרווח, MOQ, זמן אספקה ומחיר אונליין">🧾 SO→PO</button>
       </div>
       <div onclick="event.stopPropagation()">
@@ -354,6 +355,29 @@ export function setSOStatus(soNum, status) {
       syncOverrides();
       applyFilters();
     });
+  });
+}
+
+// Drop every status set in the dashboard (by hand or by an import) on the SO's lines: back to Priority's SO report,
+// then the PO report re-infers "הוזמן מהספק" / partial / supplied for lines a PO covers, as on a fresh load
+export function resetSOStatus(soNum) {
+  const rows = state.allRows.filter(r => r.so === soNum && state.statusOvr[r.nk] !== undefined);
+  if (!rows.length) { toast('אין סטטוסים ידניים להזמנה זו — כבר לפי פריוריטי'); return; }
+  if (!confirm(`לאפס את הסטטוס של ${rows.length} שורות ב-${soNum}?\nהן יחזרו לסטטוס מפריוריטי (או "הוזמן מהספק" לפי דוח הרכש). הערות ושדות אחרים לא ישתנו.`)) return;
+  rows.forEach(r => {
+    delete state.statusOvr[r.nk];
+    r.status = mapSOStatus(r.statusRaw);
+    // coverage as the SO report gives it (src/parse/so.js); the PO report adds its own below
+    const po = state.fieldOvr[r.nk + '__po'] ?? r.poNum;
+    r.cov = po || r.status === 'ordered' ? 'green' : r.status !== 'none' && r.status !== 'cancelled' ? 'orange' : r.isOvr ? 'red' : 'grey';
+  });
+  localStorage.setItem('oo_status', JSON.stringify(state.statusOvr));
+  Promise.all([import('../persistence.js'), import('../parse/po.js')]).then(([P, PO]) => {
+    P.applyOverridesToRows(state.allRows);
+    if (state.poLoaded) PO.linkPOtoSO(); else state.soGroups = buildGroupsSO(state.allRows);
+    P.syncOverrides();
+    applyFilters();
+    toast(`↺ ${rows.length} שורות ב-${soNum} חזרו לסטטוס מפריוריטי`);
   });
 }
 

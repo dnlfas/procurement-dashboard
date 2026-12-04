@@ -38,7 +38,7 @@ import {
 import {
   renderToday, ackInbox, snoozeInbox, fuCopy, fuContacted, fuLineContacted, fuSnooze, fuPromise, fuDigest,
   fillSelects, fillSel, applyFilters,
-  renderSOList, renderSOCard, setSOStatus, hdrClk, togSO, expandAll, buildLT, buildLR
+  renderSOList, renderSOCard, setSOStatus, resetSOStatus, hdrClk, togSO, expandAll, buildLT, buildLR
 } from './views/employee.js';
 
 // ── Views: Supplier ───────────────────────────────────────────
@@ -225,7 +225,7 @@ Object.assign(window, {
   // views — employee
   renderToday, ackInbox, snoozeInbox, fuCopy, fuContacted, fuLineContacted, fuSnooze, fuPromise, fuDigest,
   fillSelects, applyFilters, renderSOList, renderSOCard,
-  setSOStatus, hdrClk, togSO, expandAll, buildLT, buildLR,
+  setSOStatus, resetSOStatus, hdrClk, togSO, expandAll, buildLT, buildLR,
 
   // views — mod
   renderMOD, togMODSO,

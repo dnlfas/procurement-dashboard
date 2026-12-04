@@ -65,25 +65,7 @@ export function parseRows(raw) {
     const currFromCol = currColRaw === '$' || currColRaw === 'USD' ? '$' : currColRaw === 'ILS' ? 'ILS' : currColRaw === 'EUR' ? 'EUR' : currColRaw === 'GBP' ? 'GBP' : '';
     const currency = currFromPrice || currFromAdj || currFromCol || 'ILS';
     const dd = toDate(r[K.date]);
-    let status = 'none';
-    const sl = statusRaw.trim();
-    if (sl === 'הוזמן מהספק') status = 'ordered';
-    else if (sl === 'טרם הוזמן') status = 'pending';
-    else if (sl.includes('בקרת איכות ספק') || sl.includes('מעבדה')) status = 'qc_supp';
-    else if (sl.includes('בקרת איכות')) status = 'qc';
-    else if (sl.includes('מחסן המוצא')) status = 'waiting_wh';
-    else if (sl.includes('נחת בארץ')) status = 'in_transit';
-    else if (sl.includes('הגשות למכס')) status = 'customs_sub';
-    else if (sl.includes('שוחרר ממכס')) status = 'customs_rel';
-    else if (sl.includes('שליחות') || sl.includes('BTS')) status = 'delivery_bts';
-    else if (sl.includes('סופק ללקוח')) status = 'supplied';
-    else if (sl.includes('סופק חלקי')) status = 'partial';
-    else if (sl.includes('ממתין לאספקה')) status = 'waiting_cust';
-    else if (sl.includes('איתור ספק')) status = 'sourcing';
-    else if (sl.includes('בוטל ע"י הלקוח') || sl.includes("בוטל ע'י הלקוח")) status = 'cancelled';
-    else if (sl.includes('בוטל ע"י BTS') || sl.includes("בוטל ע'י BTS")) status = 'cancelled_bts';
-    else if (sl.includes('בוטל')) status = 'cancelled';
-    else if (sl) status = 'other';
+    const status = mapSOStatus(statusRaw);
     const isOvr = !!(dd && dd < TODAY);
     let cov = 'grey';
     if (!!poNum || status === 'ordered') cov = 'green';
@@ -122,6 +104,30 @@ export function buildGroups(rows) {
     if (o[a.tl] !== o[b.tl]) return o[a.tl] - o[b.tl];
     if (!a.mn) return 1; if (!b.mn) return -1; return a.mn - b.mn;
   });
+}
+
+// Priority's "סטטוס פריט" text → status code
+export function mapSOStatus(statusRaw) {
+  let status = 'none';
+  const sl = String(statusRaw || '').trim();
+  if (sl === 'הוזמן מהספק') status = 'ordered';
+  else if (sl === 'טרם הוזמן') status = 'pending';
+  else if (sl.includes('בקרת איכות ספק') || sl.includes('מעבדה')) status = 'qc_supp';
+  else if (sl.includes('בקרת איכות')) status = 'qc';
+  else if (sl.includes('מחסן המוצא')) status = 'waiting_wh';
+  else if (sl.includes('נחת בארץ')) status = 'in_transit';
+  else if (sl.includes('הגשות למכס')) status = 'customs_sub';
+  else if (sl.includes('שוחרר ממכס')) status = 'customs_rel';
+  else if (sl.includes('שליחות') || sl.includes('BTS')) status = 'delivery_bts';
+  else if (sl.includes('סופק ללקוח')) status = 'supplied';
+  else if (sl.includes('סופק חלקי')) status = 'partial';
+  else if (sl.includes('ממתין לאספקה')) status = 'waiting_cust';
+  else if (sl.includes('איתור ספק')) status = 'sourcing';
+  else if (sl.includes('בוטל ע"י הלקוח') || sl.includes("בוטל ע'י הלקוח")) status = 'cancelled';
+  else if (sl.includes('בוטל ע"י BTS') || sl.includes("בוטל ע'י BTS")) status = 'cancelled_bts';
+  else if (sl.includes('בוטל')) status = 'cancelled';
+  else if (sl) status = 'other';
+  return status;
 }
 
 // ── SO due soon ─────────────────────────────────────────────────
