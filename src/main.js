@@ -7,7 +7,7 @@ import { setInitCallback, checkAuth, doLogin, doLogout } from './auth.js';
 
 // ── Persistence ────────────────────────────────────────────────
 import {
-  setRefreshCallback, syncOverrides, loadOverridesFromBlob,
+  setRefreshCallback, syncOverrides, loadOverridesFromBlob, runOneTimeFixes,
   saveField, saveStatus, saveNote, cleanupNotes, exportNotes
 } from './persistence.js';
 
@@ -179,6 +179,8 @@ setApiCallbacks(function onDataLoaded(type) {
 async function initApp() {
   showVersion();
   await Promise.all([loadOverridesFromBlob(), loadRFQFromServer(), loadLinksFromServer(), loadSeenFromServer()]);
+  // only after the server copy is merged in, so the fix applies to it too
+  if (state.ovrLoaded && runOneTimeFixes() && state.allRows.length && state.poLoaded) linkPOtoSO();
   updateImportBadge();
   refreshDataStatus();
   // If data already loaded (via wizard), render

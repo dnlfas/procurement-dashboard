@@ -180,3 +180,23 @@ export function exportNotes() {
   a.click();
   toast('✓ הערות יוצאו');
 }
+
+// ── One-time data fixes ─────────────────────────────────────────
+// Each runs once per browser (so a stale local copy on another device is cleaned too, not synced back).
+// SH26000147 (BTS shipping notice for SO26000038) shipped only EHUSBBABX, but a matching fallback set every line of
+// SO26000038 to "ממתין לאספקה ללקוח": drop that status from the other lines so Priority's status shows again.
+export function runOneTimeFixes() {
+  const KEY = 'oo_fix_sh26000147';
+  if (localStorage.getItem(KEY)) return 0;
+  let n = 0;
+  Object.keys(state.statusOvr).forEach(k => {
+    if (k.startsWith('SO26000038__') && k.toUpperCase() !== 'SO26000038__EHUSBBABX' && state.statusOvr[k] === 'waiting_cust') {
+      delete state.statusOvr[k]; n++;
+      const row = state.allRows.find(r => r.nk === k);
+      if (row) row.status = 'none';
+    }
+  });
+  try { localStorage.setItem(KEY, '1'); localStorage.setItem('oo_status', JSON.stringify(state.statusOvr)); } catch (e) {}
+  if (n) { syncOverrides(); toast(`↺ ${n} שורות ב-SO26000038 חזרו לסטטוס מפריוריטי (תיקון הודעת המשלוח SH26000147)`); }
+  return n;
+}
