@@ -42,18 +42,39 @@ function coveredQty(r) {
   const st = state.statusOvr[r.nk] || r.status;
   return r.tracking || (ON_THE_WAY.includes(st) && st !== 'partial') ? q : 0;
 }
-// qty still to order: the PO report's shortfall (or the whole line), less what is already on the way
+// ── What existing POs already cover ─────────────────────────────
+// The open-PO report's quantity for the part is shared among its SO lines, earliest due first (allocatePOs,
+// src/parse/po.js). A line with a PO number but nothing allocated was ordered on a PO no longer open (received or
+// closed): covered too.
+const linePO = r => String(state.fieldOvr[r.nk + '__po'] ?? r.poNum ?? '').trim();
+function poCoveredQty(r) {
+  const q = r.qtyR || r.qtyO;
+  if (r.allocQty > 0) return Math.min(r.allocQty, q);
+  return linePO(r) ? q : 0;
+}
+// qty still to order: the line less what an existing PO or a shipment already covers (the two can be the same units)
 const toOrder = r => {
   const q = r.qtyR || r.qtyO;
-  return Math.max(0, Math.min(r.short > 0 ? r.short : q, q - coveredQty(r)));
+  return Math.max(0, q - Math.max(poCoveredQty(r), coveredQty(r)));
 };
+// Other open POs for the same part, allocated to other SO lines or to none (stock) — shown for information
+function otherPOs(r) {
+  const k = r.mpn.trim().toUpperCase(), mine = new Set((r.alloc || []).map(a => a.po));
+  const to = new Map();
+  state.allRows.forEach(x => (x.alloc || []).forEach(a => { if (x !== r) (to.get(a.po) || to.set(a.po, []).get(a.po)).push(x.so); }));
+  return state.poRows.filter(p => p.qtyR > 0 && !mine.has(p) && p.mpn.trim().toUpperCase() === k)
+    .map(p => `${p.poNum} ×${p.qtyR}${to.get(p) ? ' — מוקצה ל-' + [...new Set(to.get(p))].join(', ') : ' — לא מוקצה (מלאי?)'}`);
+}
 const otwNote = n => n ? ` · 🚚 ${n} בדרך (לא מסומנות)` : '';
+const poNote = n => n ? ` · 📄 ${n} עם PO קיים (לא מסומנות)` : '';
+// a line fully covered by an existing PO (and not just by a shipment note)
+const poFull = r => { const q = r.qtyR || r.qtyO; return poCoveredQty(r) >= q && q > 0; };
 
 export function openSOPO(so) {
   const rows = state.allRows.filter(r => r.so === so && isOpenRow(r));
   const cust = rows[0] ? ' · ' + (rows[0].customer || '') : '';
   // lines already on the way are listed, unchecked
-  openSession(so, rows, false, `🧾 SO → PO · ${so}${cust}${otwNote(rows.filter(r => !toOrder(r)).length)}`,
+  openSession(so, rows, false, `🧾 SO → PO · ${so}${cust}${otwNote(rows.filter(r => !toOrder(r) && !poFull(r)).length)}${poNote(rows.filter(poFull).length)}`,
     r => toOrder(r) > 0 && (r.cov !== 'green' || r.short > 0 || toOrder(r) < (r.qtyR || r.qtyO)));
 }
 
@@ -66,7 +87,7 @@ export function openSOPOBatch(scope) {
   if (!rows.length) { toast('אין פריטים ממתינים ל-PO'); return; }
   const label = scope === 'mod' ? 'משרד הביטחון' : scope === 'other' ? 'לקוחות אחרים' : 'כל הממתינים';
   const nSO = new Set(rows.map(r => r.so)).size;
-  openSession('__batch_' + (scope || 'all'), rows, true, `🧾 SO → PO מרוכז · ${label} · ${rows.length} שורות מ-${nSO} הזמנות${otwNote(rows.filter(r => !toOrder(r)).length)}`,
+  openSession('__batch_' + (scope || 'all'), rows, true, `🧾 SO → PO מרוכז · ${label} · ${rows.length} שורות מ-${nSO} הזמנות${otwNote(rows.filter(r => !toOrder(r) && !poFull(r)).length)}${poNote(rows.filter(poFull).length)}`,
     r => toOrder(r) > 0);
 }
 
@@ -77,6 +98,9 @@ function openSession(key, rows, batch, title, defSel) {
     // fully on the way: if checked anyway, the whole line is ordered
     need: toOrder(r) || (r.qtyR || r.qtyO),
     otw: coveredQty(r), full: !toOrder(r),
+    poCov: poCoveredQty(r), poFull: poFull(r), q: r.qtyR || r.qtyO,
+    poList: (r.alloc || []).map(a => ({ po: a.po.poNum, qty: a.qty, dd: a.po.dd || null })),
+    poLine: (r.alloc || []).length ? '' : linePO(r), poOther: otherPOs(r),
     price: r.price || 0, currency: cur3(r.currency) || 'ILS', dd: r.dd || null,
     defSel: !!defSel(r),
   }));
@@ -402,7 +426,7 @@ function render() {
   const rows = S.lines.map((l, i) => {
     if (!shown(l)) return '';
     const off = chosenOffer(l);
-    const checks = off ? runChecks(lineCtx(l), off, ctxFor(l)) : [];
+    const checks = off ? lineChecks(l, off) : [];
     const lvl = off ? worstLevel(checks) : 'none';
     const opts = (l.offers || []).map(o => {
       const k = offerKey(o);
@@ -431,7 +455,7 @@ function render() {
     const qty = off ? orderQty(l.need, off) : l.need;
     return `<tr class="sopo-l-${lvl}${l.sel ? '' : ' sopo-off'}">
       <td><input type="checkbox" ${l.sel ? 'checked' : ''} onchange="sopoToggle(${i},this.checked)"></td>
-      <td class="mpn">${esc(l.mpn)}${l.otw ? ` <span class="db db-g" title="כבר בדרך לפי מעקב / סטטוס / הערות">🚚 ${l.full ? 'בדרך' : l.otw + ' בדרך'}</span>` : ''}${S.batch ? `<div class="sopo-so" title="${esc(l.customer)}">${esc(l.so)} · ${esc(l.customer.slice(0, 22))}</div>` : ''}</td>
+      <td class="mpn">${esc(l.mpn)}${poBadge(l)}${l.otw && !l.poFull ? ` <span class="db db-g" title="כבר בדרך לפי מעקב / סטטוס / הערות">🚚 ${l.full ? 'בדרך' : l.otw + ' בדרך'}</span>` : ''}${S.batch ? `<div class="sopo-so" title="${esc(l.customer)}">${esc(l.so)} · ${esc(l.customer.slice(0, 22))}</div>` : ''}</td>
       <td>${l.need}${qty !== l.need ? ` <span class="sopo-muted">→ ${qty}</span>` : ''}</td>
       <td>${l.price ? money(l.price, l.currency) : '—'}</td>
       <td>${fd(l.dd)}</td>
@@ -448,6 +472,22 @@ function render() {
   renderGroups();
 }
 
+// 📄 existing PO coverage of a line: green when it covers the line, orange for part of it; the tooltip lists the POs
+// and other open POs for the same part
+function poBadge(l) {
+  const other = l.poOther.length ? '\nℹ PO פתוחים נוספים לפריט:\n' + l.poOther.join('\n') : '';
+  if (!l.poCov) return l.poOther.length ? ` <span class="db db-x" title="${esc(other.trim())}">ℹ PO</span>` : '';
+  const list = l.poList.length ? l.poList.map(p => `${p.po} ×${p.qty}${p.dd ? ' · ' + fd(p.dd) : ''}`).join('\n') : `${l.poLine} (לא פתוח בדוח הרכש — התקבל/נסגר?)`;
+  const label = l.poList.length ? l.poList.map(p => p.po).join(', ') : l.poLine + ' (לא פתוח בדוח)';
+  return ` <span class="db ${l.poFull ? 'db-g' : 'db-o'}" title="${esc('כבר מוזמן:\n' + list + other)}">📄 ${l.poFull ? '' : l.poCov + '/' + l.q + ' ב-'}${esc(label)}</span>`;
+}
+// The engine's checks, plus: re-ordering a line an existing PO already covers is blocked (tick "כלול בכל זאת" to override)
+function lineChecks(l, off) {
+  const checks = runChecks(lineCtx(l), off, ctxFor(l));
+  if (l.poFull) checks.push({ key: 'po', level: 'block', text: 'יש כבר PO: ' + (l.poList.length ? l.poList.map(p => `${p.po} (${p.qty})`).join(', ') : l.poLine) });
+  return checks;
+}
+
 // Every selected line with a supplier goes into its supplier's table; blocked lines start unchecked with their reason
 function exportRows() {
   const groups = {}, skipped = [];
@@ -455,7 +495,7 @@ function exportRows() {
     if (!l.sel) return;
     const off = chosenOffer(l);
     if (!off) { skipped.push(`${l.mpn} (ללא ספק)`); return; }
-    const checks = runChecks(lineCtx(l), off, ctxFor(l));
+    const checks = lineChecks(l, off);
     const blocked = worstLevel(checks) === 'block';
     (groups[off.supplier] = groups[off.supplier] || []).push({
       i, so: l.so, mpn: l.mpn, need: l.need, offer: off, qty: orderQty(l.need, off), date: arrivalDate(off, TODAY) || l.dd,
@@ -499,7 +539,7 @@ export function sopoInclude(idx, v) {
   String(idx).split(',').map(Number).forEach(i => {
     const l = S.lines[i];
     const off = chosenOffer(l);
-    const blocked = off && worstLevel(runChecks(lineCtx(l), off, ctxFor(l))) === 'block';
+    const blocked = off && worstLevel(lineChecks(l, off)) === 'block';
     if (blocked) S.override[l.nk] = v; else if (v) delete S.exclude[l.nk]; else S.exclude[l.nk] = true;
   });
   persist(); render();
