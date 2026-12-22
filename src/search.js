@@ -1,11 +1,11 @@
-// Global topbar search: one box that finds customers, SOs, parts, suppliers, POs and RFQs,
+// Global topbar search: one box that finds customers, SOs, parts, suppliers and POs (RFQs: RFQ module disabled (v154)),
 // and can push the query as a filter into every view's own search field.
 import { state } from './state.js';
 import { esc } from './utils.js';
 import { setMainView, setEmpTab, openSOInEmp } from './nav.js';
 import { applyFilters, expandAll } from './views/employee.js';
 import { renderSuppliers } from './views/supplier.js';
-import { setRFQFilter } from './views/rfq.js';
+// import { setRFQFilter } from './views/rfq.js'; // RFQ module disabled (v154)
 
 const PER_GROUP = 5;
 let _hits = [];   // flat list of actionable results, in display order
@@ -54,12 +54,13 @@ function collect(q) {
   add('הזמנות רכש PO', Object.values(pos).map(r =>
     ({ label: r.poNum, sub: [r.supplier, !inc(r.poNum, q) && r.mpn].filter(Boolean).join(' · '), mono: true, go: () => goSupplierQuery(r.poNum) })));
 
-  const rfqs = state.rfqData.filter(r => {
-    const items = Array.isArray(r.items) ? r.items.map(i => Object.values(i).join(' ')).join(' ') : r.items;
-    return inc(r.customer, q) || inc(r.reqNum, q) || inc(items, q);
-  });
-  add('RFQ', rfqs.map(r =>
-    ({ label: r.customer || '—', sub: r.reqNum || 'ללא מספר', go: () => goRFQ(r) })));
+  // RFQ module disabled (v154)
+  // const rfqs = state.rfqData.filter(r => {
+  //   const items = Array.isArray(r.items) ? r.items.map(i => Object.values(i).join(' ')).join(' ') : r.items;
+  //   return inc(r.customer, q) || inc(r.reqNum, q) || inc(items, q);
+  // });
+  // add('RFQ', rfqs.map(r =>
+  //   ({ label: r.customer || '—', sub: r.reqNum || 'ללא מספר', go: () => goRFQ(r) })));
 
   return groups;
 }
@@ -142,21 +143,22 @@ function goSupplierQuery(q) {
   renderSuppliers();
   setMainView('supp');
 }
-function goRFQ(r) {
-  el('rfq-search').value = r.reqNum || r.customer || '';
-  setMainView('rfq');
-  setRFQFilter('all');
-  requestAnimationFrame(() => el('rfqc_' + r.id)?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
-}
+// RFQ module disabled (v154)
+// function goRFQ(r) {
+//   el('rfq-search').value = r.reqNum || r.customer || '';
+//   setMainView('rfq');
+//   setRFQFilter('all');
+//   requestAnimationFrame(() => el('rfqc_' + r.id)?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+// }
 
 // Push the query into every view's own search box. From the manager view, jump to the order list.
 export function applyGlobalFilter(q) {
   el('fq').value = q;
   el('supp-search').value = q;
-  el('rfq-search').value = q;
+  // el('rfq-search').value = q; // RFQ module disabled (v154)
   applyFilters();
   renderSuppliers();
-  setRFQFilter(state._rfqFilter);
+  // setRFQFilter(state._rfqFilter); // RFQ module disabled (v154)
   if (el('boss-view').style.display !== 'none') { setMainView('emp'); setEmpTab('so'); }
   el('gs-input').classList.toggle('gs-active', !!q);
 }

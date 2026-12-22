@@ -1,3 +1,4 @@
+// RFQ module disabled (v154) — not imported; see src/main.js. Uncomment the imports there (search the tag) to switch it back on.
 import { state, RFQ_KEY } from '../state.js';
 import { p2 } from '../utils.js';
 

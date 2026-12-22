@@ -52,11 +52,12 @@ import { renderSSP, toggleSSP, togCG, togSODetail, sspShowAll } from './views/ss
 // ── Views: MOD ────────────────────────────────────────────────
 import { renderMOD, togMODSO } from './views/mod.js';
 
-// ── Views: RFQ ────────────────────────────────────────────────
-import {
-  renderRFQ, renderRFQList, setRFQFilter,
-  addRFQRow, removeRFQRow, openRFQModal, closeRFQModal, submitRFQModal
-} from './views/rfq.js';
+// RFQ module disabled (v154)
+// // ── Views: RFQ ────────────────────────────────────────────────
+// import {
+//   renderRFQ, renderRFQList, setRFQFilter,
+//   addRFQRow, removeRFQRow, openRFQModal, closeRFQModal, submitRFQModal
+// } from './views/rfq.js';
 
 // ── Views: SO → PO ────────────────────────────────────────────
 import {
@@ -64,10 +65,11 @@ import {
   sopoToggle, sopoToggleAll, sopoPick, sopoOverride, sopoManual, sopoCopy, sopoInclude, openSOPOBatch, sopoFilter, sopoRFQ
 } from './views/sopo.js';
 
-// ── RFQ Engine ────────────────────────────────────────────────
-import {
-  startRFQTimer, stopRFQTimer, setRFQStatus, saveRFQNote, deleteRFQ, loadRFQFromServer
-} from './rfq/engine.js';
+// RFQ module disabled (v154)
+// // ── RFQ Engine ────────────────────────────────────────────────
+// import {
+//   startRFQTimer, stopRFQTimer, setRFQStatus, saveRFQNote, deleteRFQ, loadRFQFromServer
+// } from './rfq/engine.js';
 
 // ── Import ────────────────────────────────────────────────────
 import {
@@ -77,10 +79,11 @@ import {
   injectTempOrders, injectSOImports, updateImportBadge
 } from './import/engine.js';
 
-// ── Import: Email ─────────────────────────────────────────────
-import {
-  openEmailPasteModal, closeEmailPasteModal, submitEmailParse
-} from './import/email.js';
+// RFQ module disabled (v154)
+// // ── Import: Email ─────────────────────────────────────────────
+// import {
+//   openEmailPasteModal, closeEmailPasteModal, submitEmailParse
+// } from './import/email.js';
 
 // ── Export: ICS ───────────────────────────────────────────────
 import {
@@ -114,7 +117,7 @@ function renderAll() {
   renderToday();
   renderBoss();
   renderSSP();
-  renderRFQ();
+  // renderRFQ(); // RFQ module disabled (v154)
   renderMOD();
   renderSupplierKPIs();
   renderSuppliers();
@@ -136,7 +139,7 @@ setUploadCallbacks(
     renderToday();
     renderBoss();
     renderSSP();
-    renderRFQ();
+    // renderRFQ(); // RFQ module disabled (v154)
     renderMOD();
     updateImportBadge();
     refreshDataStatus();
@@ -153,7 +156,7 @@ setWizardCallback(function onWizardDone() {
   renderAll();
 });
 
-setNavCallbacks(renderRFQ, stopRFQTimer);
+setNavCallbacks(null, null); // RFQ module disabled (v154): was setNavCallbacks(renderRFQ, stopRFQTimer)
 
 setApiCallbacks(function onDataLoaded(type) {
   if (type === 'so') {
@@ -162,7 +165,7 @@ setApiCallbacks(function onDataLoaded(type) {
     renderToday();
     renderBoss();
     renderSSP();
-    renderRFQ();
+    // renderRFQ(); // RFQ module disabled (v154)
     renderMOD();
     updateImportBadge();
     refreshDataStatus();
@@ -178,7 +181,7 @@ setApiCallbacks(function onDataLoaded(type) {
 // ─────────────────────────────────────────────────────────────
 async function initApp() {
   showVersion();
-  await Promise.all([loadOverridesFromBlob(), loadRFQFromServer(), loadLinksFromServer(), loadSeenFromServer()]);
+  await Promise.all([loadOverridesFromBlob(), /* loadRFQFromServer(), RFQ module disabled (v154) */ loadLinksFromServer(), loadSeenFromServer()]);
   // only after the server copy is merged in, so the fix applies to it too
   if (state.ovrLoaded && runOneTimeFixes() && state.allRows.length && state.poLoaded) linkPOtoSO();
   updateImportBadge();
@@ -236,16 +239,18 @@ Object.assign(window, {
   // views — SSP
   renderSSP, toggleSSP, togCG, togSODetail, sspShowAll,
 
-  // views — RFQ
-  renderRFQ, renderRFQList, setRFQFilter,
-  addRFQRow, removeRFQRow, openRFQModal, closeRFQModal, submitRFQModal,
+// RFQ module disabled (v154)
+//   // views — RFQ
+//   renderRFQ, renderRFQList, setRFQFilter,
+//   addRFQRow, removeRFQRow, openRFQModal, closeRFQModal, submitRFQModal,
 
   // views — SO → PO
   openSOPO, closeSOPO, sopoRate, sopoQuoteFiles, sopoAIParse, sopoClearQuotes, sopoOnline, sopoShowOnline,
   sopoToggle, sopoToggleAll, sopoPick, sopoOverride, sopoManual, sopoCopy, sopoInclude, openSOPOBatch, sopoFilter, sopoRFQ,
 
-  // rfq engine
-  startRFQTimer, stopRFQTimer, setRFQStatus, saveRFQNote, deleteRFQ,
+// RFQ module disabled (v154)
+//   // rfq engine
+//   startRFQTimer, stopRFQTimer, setRFQStatus, saveRFQNote, deleteRFQ,
 
   // import
   openImportModal, closeImportModal, importSelectTab, handleImportFile,
@@ -253,8 +258,9 @@ Object.assign(window, {
   importChkChange, importToggleAll, applyImportChanges, applyPendingCustPOs, importEditMpn, importSetMpn, undoLastImport,
   injectTempOrders, injectSOImports, updateImportBadge,
 
-  // import email
-  openEmailPasteModal, closeEmailPasteModal, submitEmailParse,
+// RFQ module disabled (v154)
+//   // import email
+//   openEmailPasteModal, closeEmailPasteModal, submitEmailParse,
 
   // export ICS
   dlSOICS, closeICSModal, icsUpdateCustomFields,
